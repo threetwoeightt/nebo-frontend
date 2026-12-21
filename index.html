@@ -32,8 +32,37 @@
   <section id="news" data-s="news">
     <h1 class="sr">Новости группы</h1>
     <div class="tabs" role="tablist" aria-label="Раздел новостей" id="news-tabs"></div>
+    <div id="news-toolbar" class="news-toolbar" hidden>
+      <button id="news-add" class="btn" type="button" hidden>Добавить новость</button>
+      <p id="news-status" class="hint" role="status" hidden></p>
+    </div>
     <div class="pane scroll" id="pane-events" role="tabpanel"><div id="news-list"></div><div id="news-detail" hidden></div></div>
     <div class="pane scroll" id="pane-other" role="tabpanel" hidden><div id="other-list"></div></div>
+    <dialog id="news-editor" aria-labelledby="publication-title">
+      <form id="publication-form">
+        <h2 id="publication-title"></h2>
+        <p id="publication-group" class="hint"></p>
+        <label>Заголовок <input class="field" name="title" maxlength="120" required autofocus></label>
+        <label>Описание <textarea class="field" name="body" rows="4" maxlength="3000" required></textarea></label>
+        <fieldset id="publication-event">
+          <div class="publication-date">
+            <label>Дата <input class="field" type="date" name="event_date"></label>
+            <label>Время <input class="field" type="time" name="event_time"></label>
+          </div>
+          <label>Формат
+            <select class="field" name="event_format">
+              <option value="">Не указан</option><option>Онлайн</option><option>Офлайн</option>
+            </select>
+          </label>
+          <label>Место или ссылка <input class="field" name="place" maxlength="300"></label>
+        </fieldset>
+        <p id="publication-status" class="hint" role="status"></p>
+        <div class="publication-actions">
+          <button class="btn quiet" type="button" id="publication-cancel">Отмена</button>
+          <button class="btn" type="submit" id="publication-submit">Опубликовать</button>
+        </div>
+      </form>
+    </dialog>
   </section>
 
   <section id="group" data-s="group" hidden>

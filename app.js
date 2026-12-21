@@ -30,23 +30,19 @@ const topicsFromText = t => { t = folded(t); return INTERESTS.filter(n => KEYS[n
 
 let h0 = 0;
 const HUES = ['#8fe0ff', '#a9b8ff', '#c3a2ff', '#7f9bff', '#dff4ff', '#b48cff'];
-const NOWS = ['Пробует первый свой проект', 'Выбирает, куда двигаться дальше', 'Учится держать режим', 'Ищет первую работу по душе', 'Готовится к большому экзамену', 'Копит опыт в команде', 'Возвращается к спорту', 'Разбирается в инвестициях', 'Пишет и снимает свое', 'Переезжает и обживается', 'Растит новую привычку', 'Ищет наставника в профессии'];
-const HELPS = { 'Спорт': 'Составить план тренировок', 'Чтение': 'Подобрать книгу под цель', 'Сон': 'Наладить режим сна', 'Английский': 'Подтянуть разговорный', 'Инвестиции': 'Разобраться с первым вложением', 'Привычки': 'Собрать трекер привычек', 'Карьера': 'Разобрать резюме и собеседование', 'Путешествия': 'Спланировать поездку или учебу за границей', 'Творчество': 'Дать отзыв на текст или видео', 'Цели': 'Разложить цель на шаги' };
-const GOALS_BY = { 'Спорт': 'Пробежать полумарафон', 'Чтение': 'Читать по тридцать минут в день', 'Сон': 'Ложиться до полуночи', 'Английский': 'Сдать IELTS на семь баллов', 'Инвестиции': 'Собрать подушку на полгода', 'Привычки': 'Держать утреннюю привычку сто дней', 'Карьера': 'Выйти на новую роль к лету', 'Путешествия': 'Поехать учиться за границу', 'Творчество': 'Выпустить первый видеоролик', 'Цели': 'Расписать цели на десять лет' };
-const NAMES = [['Анна', 'anna'], ['Борис', 'boris'], ['Вера', 'vera'], ['Глеб', 'gleb'], ['Дарья', 'darya'], ['Егор', 'egor'], ['Жанна', 'zhanna'], ['Игорь', 'igor'], ['Ксения', 'ksenia'], ['Лев', 'lev'], ['Мария', 'maria'], ['Никита', 'nikita'], ['Оксана', 'oksana'], ['Павел', 'pavel'], ['Рита', 'rita'], ['Семен', 'semen'], ['Таисия', 'taisia'], ['Ульяна', 'ulyana'], ['Федор', 'fedor'], ['Алина', 'alina'], ['Давид', 'david'], ['Елена', 'elena'], ['Захар', 'zahar'], ['Инна', 'inna'], ['Леся', 'lesya'], ['Матвей', 'matvey'], ['Нина', 'nina'], ['Олег', 'oleg'], ['Полина', 'polina'], ['Руслан', 'ruslan'], ['Софья', 'sofya'], ['Тимур', 'timur'], ['Ярослав', 'yaroslav'], ['Эмиль', 'emil'], ['Юлия', 'yulia'], ['Арина', 'arina'], ['Богдан', 'bogdan']];
+const roster = globalThis.neboRoster ?? { viewer: {}, members: [] };
+const telegramHandle = username => /^[A-Za-z0-9_]{3,32}$/.test(username || '') ? '@' + username : '';
 
-const meState = Object.assign({ now: '', interestsText: '', interests: [], help: '', tg: '@you_demo', born: '', city: '', uni: '', course: '', field: '' }, store.get('me', {}));
+const meState = Object.assign({ now: '', interestsText: '', interests: [], help: '', tg: telegramHandle(roster.viewer.username), born: '', city: '', uni: '', course: '', field: '' }, store.get('me', {}));
+if (meState.tg === '@you_demo') meState.tg = telegramHandle(roster.viewer.username);
 const settings = Object.assign({ visCard: 'group', nEvents: true, nSummary: true, theme: DEFAULT_THEME }, store.get('settings', {}));
 const VIS = { self:'Только я', mentor: 'Я и наставник', group: 'Вся группа' };
-const CITIES = ['Москва', 'Казань', 'Тюмень', 'Самара', 'Пермь', 'Новосибирск', 'Омск', 'Екатеринбург'], UNIS = ['Технический университет', 'Педагогический университет', 'Медицинский университет', 'Экономический университет', 'Классический университет'], FIELDS = ['Информатика', 'Психология', 'Менеджмент', 'Лингвистика', 'Биология'];
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const NOW_M = 11;
-const MG = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-const EX = [['Тагир', 'tagir', 3], ['Злата', 'zlata', 5], ['Вадим', 'vadim', 7], ['Мира', 'mira', 9]];
 
 const people = [];
 {
-  const N = NAMES.length + EX.length + 1;
+  const N = roster.members.length + 1;
   const mk = i => {
     const k = (i + .5) / N, phi = Math.acos(1 - 2 * k), th = Math.PI * (1 + Math.sqrt(5)) * i, rad = .62 + rnd() * .42;
     return { i, x: Math.sin(phi) * Math.cos(th) * rad, y: Math.cos(phi) * rad * .78, z: Math.sin(phi) * Math.sin(th) * rad, hi: (h0 = Math.floor(rnd() * HUES.length)), color: HUES[h0], freq: 4 + rnd() * 9, ph: rnd() * TAU, spin: .6 + rnd() * 1.4, sx: 0, sy: 0, sr: 0, sa: 0, depth: 1, vis: 1, act: .5, act0: .2 + rnd() * .75, aph: rnd() * TAU, join: 0, leave: null, goals: [], vis2: 1 };
@@ -54,25 +50,14 @@ const people = [];
   const me = Object.assign(mk(0), { x: .06, y: .1, z: .5, color: '#ffffff', name: 'Ты', me: true, off: .08 });
   Object.defineProperties(me, { interests: { get: () => meState.interests }, now: { get: () => meState.now }, help: { get: () => meState.help }, city: { get: () => meState.city }, uni: { get: () => meState.uni ? meState.uni + (meState.course ? ', ' + meState.course + ' курс' : '') : '' }, tg: { get: () => meState.tg } });
   people.push(me);
-  const make = (name, tg, i) => {
-    const p = mk(i), a = (i * 3 + Math.floor(i / 3)) % 10, set = new Set([INTERESTS[a], INTERESTS[(a + 3 + i % 5) % 10]]);
-    if (i % 3 === 0) set.add(INTERESTS[(a + 5 + i % 2) % 10]);
-    const interests = [...set];
-    return Object.assign(p, { name, interests, now: i % 9 === 0 ? '' : NOWS[(i * 5) % 12], help: i % 5 === 0 ? '' : HELPS[interests[0]], tg: i % 7 === 0 ? '' : '@' + tg + '_demo', tg0: tg, city: CITIES[i % 8], uni: UNIS[i % 5] + ', ' + (1 + i % 5) + ' курс' });
-  };
-  NAMES.forEach(([name, tg], n) => {
-    const i = n + 1, p = make(name, tg, i), noGoals = i % 8 === 3 || i % 8 === 6 || i % 8 === 0 || i === 1;
-    p.goals = noGoals ? [] : [GOALS_BY[p.interests[0]]];
-    p.join = i <= 20 ? 0 : 1 + Math.floor((i - 21) * 10.5 / 17);
-    people.push(p);
+  roster.members.forEach(({ name, username }, index) => {
+    people.push(Object.assign(mk(index + 1), { name, tg: telegramHandle(username), interests: [], now: '', help: '' }));
   });
-  EX.forEach(([name, tg, leave], n) => { const p = make(name, tg, NAMES.length + 1 + n); Object.assign(p, { ex: true, leave, join: 0, now: '', help: '', tg: '' }); people.push(p) });
 }
 const present = (p, m) => m >= p.join && (p.leave == null || m < p.leave);
 const presence = (p, m) => (p.join <= 0 ? 1 : clamp((m - p.join) / .6, 0, 1)) * (p.leave == null ? 1 : 1 - clamp((m - p.leave) / .6, 0, 1));
 const NOW_V = NOW_M + .45;
 const actAt = (p, m) => clamp(p.act0 * (.55 + .6 * (.55 + .45 * Math.sin(m * .9 + p.aph))) + (m === p.join && m > 0 ? .3 : 0), .08, 1);
-const members = people.filter(p => !p.ex);
 const fillOf = p => ([p.now, p.interests.length, p.help, p.tg].filter(Boolean).length) / 4;
 
 // Встречи из материалов группы, в календарном порядке.
@@ -999,6 +984,7 @@ function go(id, keepCard) {
   syncSky();
   document.title=($('nav button[aria-current]').textContent.trim())+' — Небо Поколения';
   const hd = document.querySelector('main>section[data-s='+id+']'); hd.tabIndex = -1; hd.focus({ preventScroll: true });
+  if (id === 'news') loadNews();
 }
 $$('nav button').forEach(b => b.onclick = () => go(b.dataset.go));
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#card').hidden) { e.preventDefault(); closeCard() } });
@@ -1055,18 +1041,118 @@ function showSettings(show,focus=true){
 }
 $('#settings-open').onclick=()=>showSettings(true);
 $('#settings-back').onclick=()=>showSettings(false);
-setGroup('sky');setMe('about');setNews('events');
+setGroup('sky');setMe('about');
 
 /* ---------- news ---------- */
+let newsGroup = null, canPublish = false, published = [], loadingNews = false;
+let newsTab = 'events', submittingPublication = false, publicationDraft = null;
+const editor = $('#news-editor'), publicationForm = $('#publication-form');
+const addPublication = $('#news-add'), publicationStatus = $('#publication-status');
+
+function refreshNewsToolbar(message = $('#news-status').textContent) {
+  const status = $('#news-status');
+  status.textContent = message;
+  status.hidden = !message;
+  addPublication.textContent = newsTab === 'events' ? 'Добавить мероприятие' : 'Добавить новость';
+  addPublication.hidden = !canPublish || !$('#news-detail').hidden;
+  addPublication.disabled = loadingNews;
+  $('#news-toolbar').hidden = addPublication.hidden && status.hidden;
+}
+
+async function loadNews() {
+  if (!globalThis.neboNews || loadingNews || submittingPublication) return;
+  loadingNews = true;
+  refreshNewsToolbar();
+  try {
+    const result = await globalThis.neboNews();
+    if (newsGroup?.id !== result.group?.id && !$('#news-detail').hidden) showNewsList();
+    newsGroup = result.group;
+    canPublish = result.canPublish;
+    published = result.posts;
+    renderNews();
+    refreshNewsToolbar(newsGroup ? '' : 'Выбери группу командой /group в личке с ботом.');
+  } catch (error) {
+    refreshNewsToolbar(error.message);
+  } finally {
+    loadingNews = false;
+    refreshNewsToolbar();
+  }
+}
+
+addPublication.onclick = () => {
+  if (!canPublish || !newsGroup) return;
+  const kind = newsTab === 'events' ? 'event' : 'news';
+  const eventFields = $('#publication-event');
+  publicationForm.reset();
+  eventFields.hidden = eventFields.disabled = kind !== 'event';
+  publicationForm.elements.namedItem('event_date').required = kind === 'event';
+  $('#publication-title').textContent = kind === 'event' ? 'Новое мероприятие' : 'Новая новость';
+  $('#publication-group').textContent = newsGroup.title;
+  publicationStatus.textContent = '';
+  publicationDraft = { kind, groupId: newsGroup.id, key: '', fingerprint: '' };
+  editor.showModal();
+};
+$('#publication-cancel').onclick = () => editor.close();
+editor.oncancel = event => {
+  if (submittingPublication) event.preventDefault();
+};
+publicationForm.onsubmit = async event => {
+  event.preventDefault();
+  if (!publicationDraft || submittingPublication) return;
+  const payload = {
+    ...Object.fromEntries(new FormData(publicationForm)),
+    kind: publicationDraft.kind,
+    group_id: publicationDraft.groupId,
+  };
+  const fingerprint = JSON.stringify(payload);
+  if (publicationDraft.fingerprint !== fingerprint) {
+    publicationDraft.fingerprint = fingerprint;
+    publicationDraft.key = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+  payload.publication_key = publicationDraft.key;
+  submittingPublication = true;
+  $('#publication-submit').disabled = $('#publication-cancel').disabled = true;
+  publicationStatus.textContent = 'Публикуем…';
+  try {
+    const { post } = await globalThis.neboNews(payload);
+    published = [post, ...published.filter(item => item.id !== post.id)];
+    renderNews();
+    editor.close();
+    toast('Опубликовано');
+  } catch (error) {
+    publicationStatus.textContent = error.message;
+  } finally {
+    submittingPublication = false;
+    $('#publication-submit').disabled = $('#publication-cancel').disabled = false;
+  }
+};
+
+function publishedItem(post) {
+  const item = { id: 'published-' + post.id, author: post.author, title: post.title, text: post.body,
+    desc: post.body, published: true };
+  if (post.kind === 'news') {
+    const line = post.body.split('\n')[0];
+    return { ...item, text: line.length > 140 ? line.slice(0, 139) + '…' : line };
+  }
+  const date = new Date(post.event_date + 'T12:00:00Z');
+  const parts = new Intl.DateTimeFormat('ru', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).formatToParts(date);
+  const value = kind => parts.find(part => part.type === kind).value;
+  return { ...item, day: value('day'), mon: value('month'), date: parts.map(part => part.value).join(''),
+    time: post.event_time, fmt: post.event_format, where: post.place, desc: post.body.split(/\n\s*\n/) };
+}
+
 const fmtTag = f => h('span', { class: 'fmt ' + (f === 'Онлайн' ? 'on' : 'off') }, f);
 /* An event has one personal status. Legacy announcement bookmarks never count as events. */
 function readEventChoices() {
   const saved=store.get('eventChoices',null);
-  const old=saved===null ? store.get('going',{}) : null;
+  if(saved!==null)return Object.fromEntries(Object.entries(saved).filter(([, value])=>value==='going'));
+  const old=store.get('going',{});
   const choices={};
   for(const {id} of NEWS){
-    const value=saved?.[id] ?? (old?.[id]===true?'going':null);
-    if(value==='going')choices[id]=value;
+    if(old[id]===true)choices[id]='going';
   }
   return choices;
 }
@@ -1123,7 +1209,7 @@ function eventLabel(n){
 }
 function senderLabel(n){
   return h('div',{class:'day sender'},
-    h('span',{class:'sender-star','aria-hidden':'true'},h('span',{class:'sender-core'})),h('small',{},n.contact[0]));
+    h('span',{class:'sender-star','aria-hidden':'true'},h('span',{class:'sender-core'})),h('small',{},n.author || n.contact[0]));
 }
 function listRow(n){
   const event=!!n.date;
@@ -1136,7 +1222,7 @@ function listRow(n){
   const meta=h('div',{class:'meta',id:'meta-'+n.id});
   if(event){
     if(n.time)meta.append(h('time',{},n.time));
-    meta.append(fmtTag(n.fmt));
+    if(n.fmt)meta.append(fmtTag(n.fmt));
   }else meta.textContent=n.text;
   title.setAttribute('aria-describedby',label.id+' '+meta.id+(n.reg?' reg-'+n.id:'')+(status&&!status.hidden?' '+status.id:''));
   return h('article',{class:event?'ecard':'ecard other'},label,h('div',{class:'ebody'},h('h2',{},title),meta,
@@ -1149,8 +1235,10 @@ function setRowStatus(el,value){
   row.querySelector('.ecard-open').setAttribute('aria-describedby',label.id+' '+meta.id+(row.querySelector('.reg-label')?' '+row.querySelector('.reg-label').id:'')+(value?' '+el.id:''));
 }
 function renderNews(){
-  $('#news-list').replaceChildren(...NEWS.map(listRow));
-  $('#other-list').replaceChildren(...OTHER.map(listRow));
+  const events = published.filter(post => post.kind === 'event').map(publishedItem);
+  const news = published.filter(post => post.kind === 'news').map(publishedItem);
+  $('#news-list').replaceChildren(...[...events, ...NEWS].map(listRow));
+  $('#other-list').replaceChildren(...[...news, ...OTHER].map(listRow));
 }
 let previousEvent=null,previousOffset=0,newsOrigin=null;
 function showNewsList(back=false){
@@ -1158,6 +1246,8 @@ function showNewsList(back=false){
   $('#news-detail').hidden=true;
   $('#news-list').hidden=false;
   $('#other-list').hidden=false;
+  newsTab = $('#pane-events').hidden ? 'other' : 'events';
+  refreshNewsToolbar();
   if(back&&newsOrigin?.isConnected){
     go('chat');newsOrigin.focus({preventScroll:true});newsOrigin.scrollIntoView({block:'nearest'});
   }else if(back&&previousEvent){
@@ -1205,16 +1295,26 @@ function openNews(n,from,origin=null) {
     h('button',{class:'back',type:'button',onclick:()=>showNewsList(true)},h('span',{innerHTML:BACK_ICON}),origin?'К чату':ev?'К мероприятиям':'К объявлениям'),
     h('h2',{id:'nd-t',tabindex:'-1'},n.title));
   if(ev){
-    box.append(h('div',{class:'meta big'},h('span',{},n.date+(n.time?', '+n.time:'')),fmtTag(n.fmt)),
-      ...n.desc.map(t=>h('p',{class:'desc'},t)),h('h3',{},n.fmt==='Онлайн'?'Где':'Адрес'),h('p',{},n.where));
+    box.append(h('div',{class:'meta big'},h('span',{},n.date+(n.time?', '+n.time:'')),n.fmt?fmtTag(n.fmt):null),
+      ...n.desc.map(t=>h('p',{class:'desc'},t)));
+    if(n.where)box.append(h('h3',{},n.published?'Место':n.fmt==='Онлайн'?'Где':'Адрес'),
+      /^https?:\/\/\S+$/i.test(n.where)
+        ? h('a',{class:'link',href:n.where,target:'_blank',rel:'noopener noreferrer'},n.where)
+        : h('p',{},n.where));
   }else{
-    box.append(h('p',{class:'desc'},n.desc),h('h3',{},n.heading),h('ul',{},n.need.map(x=>h('li',{},x))));
+    box.append(h('p',{class:'desc'},n.desc));
+    if(n.heading)box.append(h('h3',{},n.heading),h('ul',{},n.need.map(x=>h('li',{},x))));
   }
-  if(ev)box.append(h('h3',{},'Контакты'),h('p',{},n.contact[0]+', '+n.contact[1]),eventAction(n));
-  else box.append(announcementContact(n));
+  if(ev){
+    if(n.contact)box.append(h('h3',{},'Контакты'),h('p',{},n.contact[0]+', '+n.contact[1]));
+    box.append(eventAction(n));
+  }
+  else if(n.contact)box.append(announcementContact(n));
   $('#news-list').hidden=true;$('#other-list').hidden=true;
   box.hidden=false;pane.scrollTop=0;$('#nd-t').focus({preventScroll:true});
+  refreshNewsToolbar();
 }
+setNews('events');
 renderNews();
 /* ---------- sky: search, list, time ---------- */
 let query = '', topicFilter = '';
@@ -1250,9 +1350,10 @@ function renderList() {
   $('#time-count').textContent=count;
   $('#list-meta').hidden=!on;
   $('#latest').hidden=month===NOW_M;
-  $('#list-count').textContent=MONTHS[month]+' 2026, '+count;
+  $('#list-count').textContent=count;
   $('#no-people').hidden=on||!!list.length;
   if(!on)return;
+  if(roster.chooseGroup)box.append(h('p',{class:'empty-state'},'Выбери группу командой /group в чате с ботом и открой приложение заново.'));
   if(!list.length)box.append(h('p',{class:'empty-state'},'Никого не нашли. Попробуй изменить запрос или фильтр'));
   for(const p of list){
     const detail=[p.tg,p.city,p.uni,p.help,p.now].find(v=>q&&v&&folded(v).includes(q));
@@ -1289,24 +1390,6 @@ $('#mode').onclick=e=>{
 };
 
 let playing = false, lastTs = 0, shownIdx = -1, playHandle;
-const names = a => a.length > 3 ? a.slice(0, 3).map(p => p.name).join(', ') + ` и еще ${a.length - 3}` : a.map(p => p.name).join(', ');
-/* The two columns stay in place as the month changes. */
-function showChanges(month,joined,left) {
-  const box=$('#time-diff');
-  box.replaceChildren();
-  if(month===0){box.append(h('span',{class:'group-start'},'Группа собралась'));return}
-  const change=(title,people,add)=>{
-    const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="7.5" r="3.7"/><path d="M2 20v-1.3c0-2.8 2.9-4.8 6.5-4.8s6.5 2 6.5 4.8V20M15.5 10H22'+(add?'M18.75 6.75v6.5':'')+'"/></svg>';
-    if(!people.length)return;
-    const label=h('span',{class:'change-label'},title);
-    const list=h('strong',{},names(people));
-    box.append(h('span',{class:'change '+(add?'enter':'leave')},h('span',{class:'change-icon',innerHTML:icon}),label,list));
-  };
-  change('Пришли',joined,true);
-  change('Вышли',left,false);
-  if(!joined.length&&!left.length)box.append(h('span',{class:'map-hint'},'Нажми на звезду, чтобы открыть карточку'));
-}
-
 const monthIdx = v => clamp(Math.floor(v + .0001), 0, NOW_M);
 function setMonth(v, force) {
   viewM = clamp(v, 0, NOW_V);
@@ -1315,16 +1398,18 @@ function setMonth(v, force) {
   refreshSkyTies();
   const m = monthIdx(viewM); if (m === shownIdx && !force) return; shownIdx = m;
   sl.setAttribute('aria-valuetext', MONTHS[m] + ' 2026');
-  $('#time-label').textContent = MONTHS[m] + ' 2026';
-  const joined=people.filter(p=>!p.ex && p.join===m && m>0);
-  const left=people.filter(p=>p.ex && p.leave===m);
-  showChanges(m,joined,left);
+  $('#time-label').textContent = 'Участники группы';
+  $('#time-diff').textContent = roster.chooseGroup
+    ? 'Выбери группу командой /group в чате с ботом и открой приложение заново.'
+    : 'Нажми на звезду, чтобы открыть карточку';
   if (sel >= 0 && !present(people[sel], m)) closeCard();
   renderList();
 }
 // The thumb moves continuously. Only the caption changes at an event boundary.
 const eventTitleButton=$('#current-event'),timelineInput=$('#slider');
 const timeLabel=$('#time-label'),timeDate=$('#event-date'),timeCount=$('#time-count');
+$('#play').hidden=true;
+timelineInput.hidden=true;
 function setHistory(v,force=false){
   historyTime=clamp(v,historyStart,historyEnd);
   const fraction=(historyTime-historyStart)/(historyEnd-historyStart||1);
@@ -1348,6 +1433,8 @@ function configureTimeline(events){
   stopPlay();
   setDecade(false);zoom=0;
   eventTitleButton.hidden=!events;
+  $('#play').hidden=!events;
+  timelineInput.hidden=!events;
   $('#time label[for="slider"]').textContent=events?'История группы по месяцам':'Месяц';
   timelineInput.step=events?'any':'0.01';
   timelineInput.min=events?historyStart:0;
@@ -1482,7 +1569,6 @@ function renderCard(i) {
   const displayed=cardInterests(p);
   const mine = people[0].interests, shared = p.me ? [] : p.interests.filter(n => mine.includes(n));
   const row = (t, v, empty) => h('div', {}, h('dt', {}, t), h('dd', empty ? { class: 'empty' } : {}, v));
-  const tenure = p.ex ? `${p.join ? 'С ' + MG[p.join] + ' ' : ''}${p.join ? 'до' : 'До'} ${MG[p.leave]}` : p.join ? 'С ' + MG[p.join] : 'С января';
   box.append(h('p', { class: 'now' }, p.now || (p.me ? 'Пока не заполнено' : 'Пока не рассказал о себе')));
   box.append(h('dl', { class: 'facts' },
     row(shared.length ? `Общие интересы: ${shared.length}` : 'Интересы', !displayed.length ? 'Пока не указаны' : h('div', { class: 'tags' }, displayed.map(n => h('span', { class: 'tag' + (shared.includes(n) ? ' shared' : '') }, n)))),
@@ -1490,10 +1576,11 @@ function renderCard(i) {
     p.city ? row('Откуда', p.city) : null,
     p.uni ? row('Учеба', p.uni) : null,
     GOALS_ENABLED&&row('Цели', p.goals.length ? p.goals.join(', ') : 'Пока не внесены', !p.goals.length),
-    row('Telegram', p.tg || 'Пока не указан', !p.tg),
-    row('В группе', tenure)));
+    row('Telegram', p.tg || 'Пока не указан', !p.tg)));
   if (p.me) box.append(h('button', { class: 'btn', type: 'button', onclick: () => { closeCard(); go('me'); setMe('about') } }, 'Править профиль'));
-  else if (!p.ex) box.append(h('button', { class: 'btn', type: 'button', disabled: !p.tg, onclick: () => toast('В демо переход в Telegram отключен') }, 'Написать в Telegram'));
+  else if (p.tg) box.append(h('a', {
+    class: 'btn', href: 'https://t.me/' + p.tg.slice(1), target: '_blank', rel: 'noopener noreferrer'
+  }, 'Написать в Telegram'));
 }
 
 /* ---------- history and meetings ---------- */
@@ -1564,7 +1651,7 @@ function openMeeting(id,source=eventTitleButton){
     h('time',{datetime:m.date},meetDate(m)+(m.place?', '+m.place:'')),
     h('p',{class:'event-lead'},m.short),...m.details.map(s=>h('p',{class:'event-text'},s)),
     h('button',{class:'btn',type:'button',onclick:()=>{
-      showMeetList();go('chat');ask_('Что было на мероприятии «'+m.title+'» '+meetDate(m)+'?',m);
+      showMeetList();go('chat');ask_('Что было на мероприятии «'+m.title+'» '+meetDate(m)+'?');
     }},'Спросить в чате'));
   go('group',true);setGroup('hist');
   if(source!==eventTitleButton||m!==MEETINGS[eventIndex])selectEvent(MEETINGS.indexOf(m));
@@ -1584,215 +1671,79 @@ $('#hist-stage').onmousemove=e=>{
 /* ---------- chat ---------- */
 const log = $('#log');
 let answerSeq = 0;
-function reply(q, meet) {
-  const clean = s => folded(s).replace(/\s+/g, ' ').trim();
-  const t = clean(q);
-  // Match a past event before interpreting the common title «Встреча группы» as a future date.
-  const key=topicsFromText(t)[0],recent=[...MEETINGS].reverse();
-  const byID=id=>MEETINGS.find(m=>m.id===id);
-  const eventSource=m=>({label:m.title+', '+meetDate(m),meet:m.id});
-  const withDate=recent.find(m=>t.includes(clean(meetDate(m)))||t.includes(m.date)||t.includes(m.date.split('-').reverse().join('.')));
-  const when=recent.find(m=>t.includes(clean(meetDate(m).slice(0,-5))));
-  const historic=/прошел|прош[лш]|состоял|был[оаи]? |вчера|вспом|перв[аоуе]|последн|ранее|обсуждал|решил|истори|2025|итог[иа] встреч/.test(t);
-  const futureName=NEWS.find(n=>n.id!=='n4'&&t.includes(clean(n.title)));
-  const named=recent.find(m=>m.title!=='Встреча группы'&&t.includes(clean(m.title)));
-  const future=meet||withDate||when||named?null:futureName||
-    (/феврал|когда (?:будет )?(?:следующая )?встреча группы/.test(t)&&!historic?NEWS.find(n=>n.id==='n4'):
-    /новогодн|нов[ыо]м? год|28 декабря/.test(t)&&!historic?NEWS.find(n=>n.id==='n3'):
-    /разговорн.+клуб|20 декабря/.test(t)?NEWS.find(n=>n.id==='n1'):
-    /созвон.+мал|22 декабря/.test(t)?NEWS.find(n=>n.id==='n2'):
-    /(?:ближайш|следующ|предстоящ).*(встреч|мероприят|событи)|когда (?:будет )?встреч/.test(t)&&!historic?NEWS[0]:null);
-  if(future){
-    const stamp=future.date+(future.time?', '+future.time:'');
-    return {text:future.title+' — '+stamp+', '+lc(future.fmt)+(future.reg?', по отдельной регистрации':''),event:future};
-  }
-  let meeting=meet||withDate||when||named;
-  if(!meeting){
-    if(/т[ -]?банк/.test(t))meeting=byID('tbank');
-    else if(/гэс|знакомств.*(?:нов|октябр)/.test(t))meeting=byID('ges');
-    else if(/театр|спектакл/.test(t))meeting=byID('theatre');
-    else if(/годовщин|первый год группы/.test(t))meeting=byID('anniversary');
-    else if(/новогодн|нов[ыо]м? год/.test(t)&&historic)meeting=byID('newyear');
-    else if(/презентаци.*малых групп/.test(t))meeting=byID('teams');
-    else if(/перв(ой|ую|ая|ое|ом).*(встреч|мероприят)/.test(t))meeting=MEETINGS[0];
-    else if(/последн.*(встреч|мероприят|событи)|(?:встреч|мероприят).*последн/.test(t))meeting=recent[0];
-    else if(/встреч|мероприят|событи/.test(t)){
-      const month=recent.find(m=>t.split(/[^а-я]+/).some(word=>word.startsWith(clean(MONTHS[+m.date.slice(5,7)-1]).slice(0,3))));
-      if(month)meeting=month;
-      else if(!key&&/^(встреча группы|что (?:решили|было|обсуждали) на встрече(?: группы)?)\??$/.test(t))meeting=recent[0];
-    }
-  }
-  if(meeting){
-    const dated=/когда|какого числа|какой дат/.test(t);
-    const withDay=s=>dated?meetDate(meeting)+' года '+lc(s):s;
-    return {text:withDay(meeting.short),preview:withDay(meeting.preview||meeting.short),details:meeting.details,source:eventSource(meeting)};
-  }
-  if(/(?:домашн[а-я]* (?:задан|работ)|домашк|(?:^|\s)дз(?:\s|$|[?.!]))/.test(t))return {text:'Домашние задания скоро появятся в профиле.'};
-
-  if (/мо[ияею]\s+цел|моим цел|моих цел|прогресс|метрик|^цели\??$/.test(t)) {
-    if (!GOALS_ENABLED) return {text:'Раздел «Цели» скоро появится в профиле.'};
-    if (!goals.length) return {
-      text:'Сейчас нет активных целей',
-      details:['В разделе «Цели» можно записать, чего хочется достичь. Если уже понятно, как отслеживать результат, добавь показатель и желаемое значение.',
-        'Например, можно поставить цель прочитать двенадцать книг за год. После каждой книги увеличивай счетчик на один. Так ты увидишь, сколько книг уже прочитано и сколько осталось.'],
-      profile:true
-    };
-    const records = goals.map(g=>({g, metrics:g.metrics.map(m=>({name:m.name, unit:m.unit, ...goalProgress(m)}))}));
-    const all = records.flatMap(r=>r.metrics);
-    const value = m => fmt(m.cur)+' из '+fmt(m.target)+(m.unit?' '+m.unit:'');
-    const parts = all.slice(0,2).map(m=>m.name+' — '+value(m));
-    if (all.length>2) parts.push('Еще '+(all.length-2)+' '+plural(all.length-2,'показатель','показателя','показателей'));
-    const details = records.map(({g,metrics})=>{
-      const sentences = ['Твоя цель — «'+g.title+'».'];
-      if(g.why)sentences.push('Вот как ты объяснила свой выбор — «'+g.why+'».');
-      if (!metrics.length) sentences.push(g.doneAt?'Ты отметила выполнение '+dateText(g.doneAt)+'.':'Открой цель в профиле, чтобы отметить выполнение.');
-      for (const m of metrics) {
-        const period = m.weekly ? (m.weekLabel?' за неделю '+m.weekLabel:' за эту неделю') : '';
-        const remaining = Math.max(0,Math.round((m.target-m.cur)*100)/100);
-        if (m.name==='Пробежки за неделю' && m.weekly && Number.isInteger(m.cur) && Number.isInteger(m.target)) {
-          sentences.push('В твоих записях'+period+' — '+fmt(m.cur)+' '+plural(m.cur,'пробежка','пробежки','пробежек')+'.');
-          sentences.push(remaining?'До недельной цели '+plural(remaining,'осталась еще','осталось еще','осталось еще')+' '+fmt(remaining)+' '+plural(remaining,'пробежка','пробежки','пробежек')+'.':'План на эту неделю выполнен.');
-        } else if (m.name==='Прочитано книг' && !m.weekly && Number.isInteger(m.cur) && Number.isInteger(m.target)) {
-          sentences.push('Ты прочитала '+fmt(m.cur)+' '+plural(m.cur,'книгу','книги','книг')+' из '+fmt(m.target)+'.');
-          sentences.push(remaining?'До цели осталось прочитать еще '+fmt(remaining)+' '+plural(remaining,'книгу','книги','книг')+'.':'План по чтению выполнен.');
-        } else {
-          sentences.push('По показателю «'+m.name+'»'+period+' отмечено '+value(m)+'.');
-          sentences.push(remaining?'До цели осталось '+fmt(remaining)+(m.unit?' '+m.unit:'')+'.':'Цель по этому показателю достигнута.');
-        }
-      }
-      if(metrics.some(m=>m.weekly))sentences.push('В понедельник начнется новая неделя. Если ты пропустила отметку на прошлой неделе, открой ее стрелкой в разделе «Цели» и добавь пропущенное. Это не повлияет на счетчик текущей недели.');
-      else if(metrics.length)sentences.push('Этот результат сохранится и в понедельник, потому что ты считаешь прогресс за все время.');
-      return sentences.join(' ');
-    });
-    return {text:parts.join('. ') || 'У активных целей пока нет показателей',preview:parts.join(', ')||undefined,details,profile:true};
-  }
-
-  if(key){
-    const who=members.filter(p=>!p.me&&p.interests.includes(key)).slice(0,2).map(p=>p.i);
-    if(/кто|с кем|кого|найти напарник/.test(t)&&who.length){
-      const text=who.length===1?'В группе есть участник с интересом «'+key+'»':who.map(i=>people[i].name).join(' и ')+' указали «'+key+'» в своих интересах';
-      return {text,who,details:['Нажми на имя, чтобы открыть карточку участника и посмотреть, чем он может помочь.'],source:{label:'Карточки участников'}};
-    }
-    const topicEvents={'Чтение':'first','Привычки':'first','Инвестиции':'may','Цели':'october','Карьера':'tbank','Творчество':'theatre'};
-    const related=byID(topicEvents[key]);
-    if(/встреч|мероприят|когда обсуждал/.test(t)&&(!related||/харад/.test(t))){
-      return {text:'В истории группы нет отдельного мероприятия на эту тему',suggest:true};
-    }
-    const topics={
-      'Спорт':['В апреле в группе прошла спортивная неделя','Участники делились фотографиями со своих тренировок. В чате, например, писали о теннисе и походе в горы.'],
-      'Сон':['В истории группы нет отдельной встречи о сне','Если хочешь отслеживать режим, можно добавить в «Привычки» одно конкретное действие, например «Начать готовиться ко сну в 23 часа».'],
-      'Чтение':['Первой книгой по заданию наставника были «Атомные привычки» Джеймса Клира','После первой встречи нужно было прочитать книгу и записать основные мысли.'],
-      'Английский':['Для разговорной практики можно найти напарника в группе','Открой список участников и выбери «Английский» в фильтре интересов. Для первого созвона можно выбрать одну тему и поговорить по десять минут на каждого.'],
-      'Инвестиции':['20 мая 2026 года после общей встречи прошел отдельный разговор об инвестициях','Разговор с Алексом Бланком прошел онлайн. На следующий день в чате группы поделились записью и материалами.'],
-      'Привычки':['После первой встречи каждый выбирал привычку, которую хотел развить','Сначала предлагалось прочитать «Атомные привычки» Джеймса Клира. В профиле можно записать свою привычку и каждый день отмечать ее выполнение.'],
-      'Карьера':['В июне группа побывала в офисе Т-Банка','Там участники встретились с директором по человеческому капиталу. Чтобы найти собеседника по вопросам работы, выбери «Карьера» в интересах группы.'],
-      'Путешествия':['Попутчиков можно поискать по интересам','В разделе «Группа» открой список и выбери «Путешествия». Нажми на имя участника, чтобы открыть его профиль.'],
-      'Творчество':['Весной группа сходила в театр на спектакль о новаторах','После спектакля в чате предложили продолжать совместные походы.'],
-      'Цели':['На октябрьской встрече группа вернулась к целям на десять лет','Перед встречей наставник попросил найти прошлогодние записи, отметить свой прогресс и решить, какие цели по-прежнему важны.']
-    };
-    if(/харад/.test(t))return {text:'Метод Харады был заданием для работы со своими целями',details:['В феврале в группу прислали материал о методе и предложили попробовать его для одной или двух целей.'],source:{label:'Задание от 27 февраля 2026'}};
-    const [text,...details]=topics[key];
-    return {text,details,who,source:related?eventSource(related):key==='Спорт'?{label:'Чат группы, апрель 2026'}:undefined};
-  }
-  return {
-    text:'В материалах группы такого не нашлось — попробуй назвать тему или встречу',suggest:true
-  };
-}
 const expandArrows='<svg viewBox="0 0 24 24" aria-hidden="true"><path class="open-icon" d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/><path class="close-icon" d="M20 4l-6.5 6.5m0-6.5v6.5H20M4 20l6.5-6.5M4 13.5h6.5V20"/></svg>';
-function answerSentence(value) {
-  const text=String(value??'').trimEnd();
-  return !text||/[.!?…]$/u.test(text)||/[!?…]»$/u.test(text)?text:text+'.';
-}
-function botMsg(r) {
-  // The compact chat line has no final full stop. Expanded paragraphs use complete sentences.
-  const full=answerSentence(r.text);
-  const preview=String(r.preview??r.text??'').trimEnd().replace(/([^.])\.$/u,'$1');
-  r={...r,text:preview,details:r.details?.map(answerSentence)};
-  if(r.event){
-    const link=h('button',{class:'link',type:'button',onclick:()=>{
-      go('news');setNews('events');
-      const target=$('#going-'+r.event.id).closest('.ecard').querySelector('.ecard-open');
-      target.scrollIntoView({block:'nearest'});
-      openNews(r.event,target,link);
-    }},'Открыть мероприятие');
-    return h('div',{class:'msg bot'},h('p',{},r.text),link);
+function botMsg(answer) {
+  if (answer.type === 'notice') return h('div', { class: 'msg bot' }, h('p', {}, answer.text));
+  if (answer.type === 'chart') {
+    return h('figure', { class: 'msg bot chat-chart' },
+      h('img', { src: 'data:image/png;base64,' + answer.image, alt: answer.alt }));
   }
-  if(r.suggest){
-    const prompts=$$('#prompts .prompt').slice(0,2).map(p=>h('button',{type:'button',class:'prompt',onclick:()=>ask_(p.textContent)},p.textContent));
-    return h('div',{class:'msg bot'},h('p',{},r.text),prompts);
-  }
-  if(!r.details?.length)return h('div',{class:'msg bot'},h('p',{},r.text));
-  const id='answer-'+ ++answerSeq;
-  const detail=h('div',{class:'answer-detail',id,hidden:true},r.details.map(s=>h('p',{},s)));
-  const link=(text,onclick)=>h('button',{class:'link',type:'button',onclick},text);
-  const info=h('dl',{class:'answer-info'});
-  const row=(caption,contents)=>info.append(h('div',{class:'row'},h('dt',{},caption),h('dd',{},contents)));
-  if(r.who?.length){
-    const contacts=[];
-    r.who.forEach((i,j)=>{
-      if(j)contacts.push(', ');
-      contacts.push(link(people[i].name,()=>openCard(i)));
-    });
-    row('С кем обсудить',contacts);
-  }
-  if(r.source){
-    const src=r.source;
-    row('Источник',src.meet?link(src.label,e=>openMeeting(src.meet,e.currentTarget)):src.label);
-  }
-  if(r.profile)row('Источник',link('Мои цели',()=>{go('me');setMe('goals')}));
-  const tip=h('span',{class:'answer-tip','aria-hidden':'true'});
-  const toggle=h('button',{class:'answer-toggle',type:'button','aria-controls':id,
-    innerHTML:expandArrows},tip);
-  const summary=h('p',{});
-  const msg=h('div',{class:'msg bot'},h('div',{class:'answer-head'},summary,toggle),detail);
-  if(info.children.length)msg.append(info);
-  const setOpen=open=>{
-    detail.hidden=!open;
-    summary.textContent=open?full:preview;
-    tip.textContent=open?'Свернуть ответ':'Развернуть ответ';
-    toggle.setAttribute('aria-expanded',String(open));
-    toggle.setAttribute('aria-label',tip.textContent);
+
+  const paragraphs = answer.type === 'agenda'
+    ? ['Блоки встречи «' + answer.meeting + '»', ...answer.sections.map(([time, title]) => time + ' · ' + title)]
+    : [...answer.points, ...answer.quotes.map(quote => {
+      const citation = answer.mode === 'data' ? '' : [quote.meeting, quote.timestamp].filter(Boolean).join(' · ');
+      return '«' + quote.text + '»' + (citation ? '\n' + citation : '');
+    })];
+  const [first, ...rest] = paragraphs;
+  const summary = h('p', {}, first);
+  if (!rest.length) return h('div', { class: 'msg bot' }, summary);
+
+  const id = 'answer-' + ++answerSeq;
+  const detail = h('div', { class: 'answer-detail', id, hidden: true }, rest.map(text => h('p', {}, text)));
+  const tip = h('span', { class: 'answer-tip', 'aria-hidden': 'true' });
+  const toggle = h('button', { class: 'answer-toggle', type: 'button', 'aria-controls': id,
+    innerHTML: expandArrows }, tip);
+  const setOpen = open => {
+    detail.hidden = !open;
+    tip.textContent = open ? 'Свернуть ответ' : 'Развернуть ответ';
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', tip.textContent);
   };
   setOpen(false);
-  toggle.onclick=()=>{
-    toggle.setAttribute('data-dismiss','');
-    setOpen(detail.hidden);
-    const top=msg.getBoundingClientRect().top-log.getBoundingClientRect().top;
-    if(top<0||top+msg.offsetHeight>log.clientHeight)log.scrollTop+=top-12;
-  };
-  const prepareTip=()=>{
-    toggle.removeAttribute('data-dismiss');
-    const b=toggle.getBoundingClientRect(),box=log.getBoundingClientRect();
-    const below=b.top-box.top<31;
-    tip.style.top=below?Math.max(b.height+3,toggle.parentNode.offsetHeight-3)+'px':'auto';
-    tip.style.bottom=below?'auto':'calc(100% + 3px)';
-  };
-  toggle.onpointerenter=toggle.onfocus=prepareTip;
-  toggle.onpointerleave=toggle.onblur=()=>toggle.removeAttribute('data-dismiss');
-  toggle.onkeydown=e=>{if(e.key==='Escape')toggle.setAttribute('data-dismiss','')};
-  return msg;
+  toggle.onclick = () => setOpen(detail.hidden);
+  return h('div', { class: 'msg bot' }, h('div', { class: 'answer-head' }, summary, toggle), detail);
 }
-function ask_(q,meet) {
-  $('#chat-empty').hidden=true;log.hidden=false;
-  const response=botMsg(reply(q,meet));
-  log.append(h('div',{class:'msg me'},q),response);
-  log.scrollTop=log.scrollHeight;
-  const question=response.previousElementSibling;
-  const total=response.getBoundingClientRect().bottom-question.getBoundingClientRect().top;
-  if(total<=log.clientHeight-16)question.scrollIntoView({block:'nearest'});
-  else response.scrollIntoView({block:'start'});
-  if(document.activeElement!==$('#q')){
-    response.tabIndex=-1;
-    response.focus({preventScroll:true});
+
+let chatPending = false;
+const sendQuestion = $('#form button');
+async function ask_(question) {
+  if (chatPending) return;
+  if (!globalThis.neboAsk) {
+    toast('Чтобы задать вопрос, открой «Небо» из Telegram.');
+    return;
+  }
+
+  chatPending = true;
+  sendQuestion.disabled = true;
+  $('#chat-empty').hidden = true;
+  log.hidden = false;
+  const waiting = h('div', { class: 'msg bot', role: 'status' }, 'Готовлю ответ…');
+  log.append(h('div', { class: 'msg me' }, question), waiting);
+  log.scrollTop = log.scrollHeight;
+  try {
+    const answers = await globalThis.neboAsk(question);
+    waiting.replaceWith(...answers.map(botMsg));
+  } catch {
+    waiting.textContent = 'Не удалось получить ответ. Попробуй ещё раз.';
+  } finally {
+    chatPending = false;
+    sendQuestion.disabled = false;
+    log.scrollTop = log.scrollHeight;
   }
 }
-log.hidden=true;
-['Что было на последней встрече?', GOALS_ENABLED?'Как идут мои цели?':'Кто учит английский?', 'Кто занимается спортом?', 'Когда мы были в театре?'].forEach(q=>$('#prompts').append(h('button',{class:'prompt',type:'button',onclick:()=>ask_(q)},q)));
-$('#form').onsubmit=e=>{
-  e.preventDefault();
-  const i=$('#q'),q=i.value.trim();
-  if(!q){i.focus();return}
-  ask_(q);i.value='';
+log.hidden = true;
+['Сколько сообщений в архиве группы?', 'Что обсуждали в чате про привычки?', 'Что было на последней встрече?']
+  .forEach(question => $('#prompts').append(h('button', {
+    class: 'prompt', type: 'button', onclick: () => ask_(question),
+  }, question)));
+$('#form').onsubmit = event => {
+  event.preventDefault();
+  const input = $('#q');
+  const question = input.value.trim();
+  if (!question || chatPending) return;
+  if (globalThis.neboAsk) input.value = '';
+  ask_(question);
 };
 
 /* ---------- me: about ---------- */
