@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="description" content="Встречи, люди, заметки и привычки группы Поколение">
+<title>Небо Поколения</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body data-page="news" data-theme="cosmos">
+<canvas id="sky" aria-hidden="true"></canvas>
+<header>
+  <span class="brand">Поколение</span>
+  <button type="button" id="theme-toggle" aria-label="Включить светлую тему">
+    <svg class="sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 1.6v2.2m0 16.4v2.2M1.6 12h2.2m16.4 0h2.2M4.6 4.6l1.6 1.6m11.6 11.6 1.6 1.6m-14.8 0 1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+    <svg class="moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.9 14.2A9.1 9.1 0 0 1 9.8 3.1a9.1 9.1 0 1 0 11.1 11.1Z"/><path d="M17 3v6m-3-3h6"/></svg>
+  </button>
+  <button type="button" id="settings-open" aria-label="Настройки" title="Настройки" aria-controls="pane-set" aria-expanded="false" hidden>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/>
+<path d="m10 3 .55-1h2.9L14 3l.42 1.65a8 8 0 0 1 2.42 1.4l1.67-.5 1.15.04 1.46 2.5-.55 1.04-1.28 1.15a8 8 0 0 1 0 3.44l1.28 1.15.55 1.04-1.46 2.5-1.15.04-1.67-.5a8 8 0 0 1-2.42 1.4L14 21l-.55 1h-2.9L10 21l-.42-1.65a8 8 0 0 1-2.42-1.4l-1.67.5-1.15-.04-1.46-2.5.55-1.04 1.28-1.15a8 8 0 0 1 0-3.44L3.43 9.13l-.55-1.04 1.46-2.5 1.15-.04 1.67.5a8 8 0 0 1 2.42-1.4Z"/></svg>
+  </button>
+</header>
+<nav aria-label="Разделы">
+ <button data-go="news"><svg viewBox="0 0 24 24"><path d="M5.5 20.5h13A2.5 2.5 0 0 0 21 18V8h-4M7 3.5h8a2 2 0 0 1 2 2V18a2.5 2.5 0 0 0 2.5 2.5M7 3.5H5a2 2 0 0 0-2 2V18a2.5 2.5 0 0 0 2.5 2.5M7 8h6m-6 4h6m-6 4h3.5"/></svg>Новости</button>
+ <button data-go="group"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.8"/><path d="M2 20.2v-1c0-3 3.2-5 7-5s7 2 7 5v1m-.5-16a3.8 3.8 0 0 1 0 7.5m2.8 3c2.4.85 3.7 2.55 3.7 4.65v.85"/></svg>Группа</button>
+ <button data-go="chat"><svg viewBox="0 0 24 24"><path d="M12 3C6.53 3 2.5 6.7 2.5 11.4a7.9 7.9 0 0 0 2.17 5.42L3.5 21l4.8-1.82c1.16.4 2.4.62 3.7.62 5.38 0 9.5-3.74 9.5-8.4C21.5 6.7 17.38 3 12 3Z"/><path d="M8 10h8m-8 3.5h5"/></svg>Чат</button>
+ <button data-go="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4.25"/><path d="M4.6 20.75v-1.1c0-3.07 3.2-5.3 7.4-5.3s7.4 2.23 7.4 5.3v1.1"/></svg>Я</button>
+</nav>
+<noscript>Чтобы открыть «Небо Поколения», включи JavaScript</noscript>
+<main>
+  <section id="news" data-s="news">
+    <h1 class="sr">Новости группы</h1>
+    <div class="tabs" role="tablist" aria-label="Раздел новостей" id="news-tabs"></div>
+    <div class="pane scroll" id="pane-events" role="tabpanel"><div id="news-list"></div><div id="news-detail" hidden></div></div>
+    <div class="pane scroll" id="pane-other" role="tabpanel" hidden><div id="other-list"></div></div>
+  </section>
+
+  <section id="group" data-s="group" hidden>
+    <div class="group-head">
+      <div class="tabs" role="tablist" aria-label="Раздел группы" id="group-tabs"></div>
+      <button id="mode" type="button" aria-label="Список участников" title="Список участников" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h.8M3 12h.8M3 18h.8"/></svg><span>Список</span></button>
+      <button id="hist-mode" type="button" aria-label="Список мероприятий" aria-controls="hist-scroll"></button>
+    </div>
+    <div class="pane" id="pane-sky" role="tabpanel">
+      <div class="tools" id="sky-tools">
+        <p class="sr">Кнопка «Список» открывает всех участников</p>
+        <div class="bar">
+          <label class="sr" for="find">Найти человека</label>
+          <div class="search"><svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7"/><path d="m16 16 5 5"/></svg><input id="find" type="search" placeholder="Поиск" autocomplete="off" enterkeyhint="search"></div>
+          <label class="sr" for="topic">Интерес</label>
+          <select id="topic"></select>
+        </div>
+      </div>
+      <div id="sky-map">
+        <p id="no-people" role="status" hidden>Никого не нашли</p>
+      </div>
+      <div id="list-meta" hidden>
+        <span id="list-count" role="status"></span>
+        <button id="latest" type="button" hidden>К декабрю</button>
+      </div>
+      <div id="people" hidden></div>
+      <div id="time">
+        <div class="time-h">
+          <button id="play" type="button" aria-label="Проиграть год"></button>
+          <strong id="time-label"></strong><span id="time-count"></span>
+          <button type="button" id="current-event" aria-controls="meet-detail" hidden>
+            <time id="event-date"></time>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+          <button id="decade" type="button" aria-pressed="false">10 лет</button>
+        </div>
+        <label class="sr" for="slider">Месяц</label>
+        <input id="slider" aria-describedby="time-diff" type="range" min="0" max="11.45" step="0.01" value="11.45">
+        <div id="time-diff"></div>
+      </div>
+    </div>
+    <div class="pane" id="pane-hist" role="tabpanel" hidden>
+      <div id="hist-main">
+        <div class="search" id="history-search">
+          <label class="sr" for="meet-q">Поиск по мероприятиям</label>
+          <svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7"/><path d="m16 16 5 5"/></svg>
+          <input id="meet-q" type="search" placeholder="Поиск по мероприятиям" autocomplete="off">
+          <button id="meet-reset" aria-label="Очистить поиск" type="button" hidden><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </div>
+        <div id="hist-stage" role="group" aria-label="История мероприятий группы"></div>
+        <div id="hist-scroll" hidden>
+          <p class="count" id="meet-count" role="status"></p>
+          <div id="hist-list"></div>
+        </div>
+      </div>
+      <div class="scroll" id="meet-detail" hidden></div>
+    </div>
+  </section>
+
+  <section id="chat" data-s="chat" hidden>
+    <div class="log" id="log" role="log" aria-label="Ответы по материалам группы" aria-live="polite"></div>
+    <div id="chat-empty">
+      <p>Что хочешь узнать о группе?</p>
+      <div id="prompts"></div>
+    </div>
+    <form id="form">
+      <label class="sr" for="q">Вопрос</label>
+      <input id="q" autocomplete="off" placeholder="Твой вопрос" enterkeyhint="send">
+      <button aria-label="Отправить"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </form>
+  </section>
+
+  <section id="me" data-s="me" hidden>
+    <div id="me-stage">
+      <div class="tabs" role="tablist" aria-label="Раздел профиля" id="me-tabs"></div>
+    </div>
+    <div class="pane scroll" id="pane-about" role="tabpanel"><div id="about-box"></div></div>
+    <div class="pane scroll" id="pane-goals" role="tabpanel" hidden>
+      <div class="soon"><h2>Цели</h2><p>Раздел появится скоро</p></div>
+    </div>
+    <div class="pane scroll" id="pane-homework" role="tabpanel" hidden>
+      <div class="soon"><h2>Домашние задания</h2><p>Раздел появится скоро</p></div>
+    </div>
+    <div class="pane scroll" id="pane-habits" role="tabpanel" hidden><div id="habits"></div></div>
+    <div class="pane scroll" id="pane-notes" role="tabpanel" hidden>
+      <div id="notes-list"></div>
+    </div>
+    <section class="pane scroll" id="pane-entry" aria-labelledby="entry-title" hidden></section>
+    <section class="pane scroll" id="pane-archive" aria-label="Архив" hidden>
+      <button id="archive-back" class="back" type="button"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>К настройкам</button>
+      <h2>Архив</h2>
+      <div id="archive-list"></div>
+    </section>
+    <section class="pane scroll" id="pane-set" aria-label="Настройки" hidden>
+      <button id="settings-back" class="back" type="button"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>К профилю</button>
+      <h2>Настройки</h2>
+      <button type="button" id="archive-open" aria-controls="pane-archive" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/></svg>
+        <span>Архив<small>Привычки и заметки</small></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <div id="set-box"></div>
+    </section>
+  </section>
+</main>
+
+<aside id="card" role="dialog" aria-label="Карточка человека" hidden></aside>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="./app.js"></script>
+</body>
+</html>
