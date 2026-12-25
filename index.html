@@ -12,12 +12,7 @@
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
   <span class="brand">Поколение</span>
-  <button type="button" id="theme-toggle" aria-label="Выбрать тему" popovertarget="theme-picker">
-    <svg class="sun" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 1.6v2.2m0 16.4v2.2M1.6 12h2.2m16.4 0h2.2M4.6 4.6l1.6 1.6m11.6 11.6 1.6 1.6m-14.8 0 1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
-    <svg class="moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20.9 14.2A9.1 9.1 0 0 1 9.8 3.1a9.1 9.1 0 1 0 11.1 11.1Z"/><path d="M17 3v6m-3-3h6"/></svg>
-  </button>
-  <div id="theme-picker" popover role="group" aria-label="Оформление"></div>
-  <button type="button" id="settings-open" aria-label="Настройки" title="Настройки" aria-controls="pane-set" aria-expanded="false" hidden>
+  <button type="button" id="settings-open" aria-label="Настройки" title="Настройки" aria-controls="settings" aria-expanded="false">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/>
 <path d="m10 3 .55-1h2.9L14 3l.42 1.65a8 8 0 0 1 2.42 1.4l1.67-.5 1.15.04 1.46 2.5-.55 1.04-1.28 1.15a8 8 0 0 1 0 3.44l1.28 1.15.55 1.04-1.46 2.5-1.15.04-1.67-.5a8 8 0 0 1-2.42 1.4L14 21l-.55 1h-2.9L10 21l-.42-1.65a8 8 0 0 1-2.42-1.4l-1.67.5-1.15-.04-1.46-2.5.55-1.04 1.28-1.15a8 8 0 0 1 0-3.44L3.43 9.13l-.55-1.04 1.46-2.5 1.15-.04 1.67.5a8 8 0 0 1 2.42-1.4Z"/></svg>
   </button>
@@ -77,9 +72,7 @@
         <p class="sr">Кнопка «Список» открывает всех участников</p>
         <div class="bar">
           <label class="sr" for="find">Найти человека</label>
-          <div class="search"><svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7"/><path d="m16 16 5 5"/></svg><input id="find" type="search" placeholder="Поиск" autocomplete="off" enterkeyhint="search"></div>
-          <label class="sr" for="topic">Интерес</label>
-          <select id="topic"></select>
+          <div class="search"><svg class="search-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.6" cy="10.6" r="7"/><path d="m16 16 5 5"/></svg><input id="find" type="search" placeholder="Поиск по участникам" autocomplete="off" enterkeyhint="search"></div>
         </div>
       </div>
       <div id="sky-map">
@@ -93,7 +86,7 @@
       <div id="time">
         <div class="time-h">
           <button id="play" type="button" aria-label="Проиграть год"></button>
-          <strong id="time-label"></strong><span id="time-count"></span>
+          <strong id="time-label"></strong>
           <button type="button" id="current-event" aria-controls="meet-detail" hidden>
             <time id="event-date"></time>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
@@ -102,7 +95,17 @@
         </div>
         <label class="sr" for="slider">Месяц</label>
         <input id="slider" aria-describedby="time-diff" type="range" min="0" max="11.45" step="0.01" value="11.45">
-        <div id="time-diff"></div>
+        <div id="sky-summary">
+          <button type="button" id="sky-motion" aria-label="Приостановить вращение"></button>
+          <div class="sky-status">
+            <strong id="time-count" role="status"></strong>
+            <div id="time-diff"></div>
+          </div>
+          <button type="button" id="find-self" aria-controls="card" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4.25"/><path d="M4.6 20.75v-1.1c0-3.07 3.2-5.3 7.4-5.3s7.4 2.23 7.4 5.3v1.1"/></svg>
+            Найти себя
+          </button>
+        </div>
       </div>
     </div>
     <div class="pane" id="pane-hist" role="tabpanel" hidden>
@@ -152,21 +155,19 @@
       <div id="notes-list"></div>
     </div>
     <section class="pane scroll" id="pane-entry" aria-labelledby="entry-title" hidden></section>
+  </section>
+  <section id="settings" data-s="settings" hidden>
     <section class="pane scroll" id="pane-archive" aria-label="Архив" hidden>
       <button id="archive-back" class="back" type="button"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>К настройкам</button>
       <h2>Архив</h2>
       <div id="archive-list"></div>
     </section>
-    <section class="pane scroll" id="pane-admin" aria-label="Админка" hidden>
-      <button id="admin-back" class="back" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>К настройкам</button>
-      <div id="admin-app" class="adm"></div>
-    </section>
     <section class="pane scroll" id="pane-set" aria-label="Настройки" hidden>
-      <button id="settings-back" class="back" type="button"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>К профилю</button>
+      <button id="settings-back" class="back" type="button"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg><span>Назад</span></button>
       <h2>Настройки</h2>
-      <button type="button" id="admin-open" aria-controls="pane-admin" aria-expanded="false" hidden>
+      <button type="button" id="admin-open" aria-controls="pane-admin" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg>
-        <span>Админка<small>Записи встреч и функции</small></span>
+        <span>Панель администратора<small>Записи встреч и функции</small></span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <button type="button" id="archive-open" aria-controls="pane-archive" aria-expanded="false">
@@ -176,6 +177,13 @@
       </button>
       <div id="set-box"></div>
     </section>
+  </section>
+  <section id="pane-admin" data-s="admin" aria-labelledby="admin-title" hidden>
+    <div class="admin-heading">
+      <button id="admin-back" class="back" type="button"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg><span>К профилю</span></button>
+      <h1 id="admin-title">Панель администратора</h1>
+    </div>
+    <div class="scroll pane" id="admin-scroll"><div id="admin-app" class="adm"></div></div>
   </section>
 </main>
 

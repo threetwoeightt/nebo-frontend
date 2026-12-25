@@ -30,6 +30,10 @@ const topicsFromText = t => { t = folded(t); return INTERESTS.filter(n => KEYS[n
 
 let h0 = 0;
 const HUES = ['#8fe0ff', '#a9b8ff', '#c3a2ff', '#7f9bff', '#dff4ff', '#b48cff'];
+// Use the offline preview only in a local copy with no connected group.
+const localPreview = (location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname))
+  && !globalThis.neboRoster && !globalThis.neboAdmin && !globalThis.neboAsk && !globalThis.neboNews
+  ? createAdminPreview() : null;
 const roster = globalThis.neboRoster ?? { viewer: {}, members: [] };
 const telegramHandle = username => /^[A-Za-z0-9_]{3,32}$/.test(username || '') ? '@' + username : '';
 
@@ -40,9 +44,21 @@ const VIS = { self:'Только я', mentor: 'Я и наставник', group:
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const NOW_M = 11;
 
+// Reproduce the prototype's timeline only in the isolated local demo.
+function previewMembers(){
+  const names='Анна Борис Вера Глеб Дарья Егор Жанна Игорь Ксения Лев Мария Никита Оксана Павел Рита Семен Таисия Ульяна Федор Алина Давид Елена Захар Инна Леся Матвей Нина Олег Полина Руслан Софья Тимур Ярослав Эмиль Юлия Арина Богдан'.split(' ');
+  const members=names.map((name,index)=>{
+    const i=index+1, a=(i*3+Math.floor(i/3))%INTERESTS.length;
+    const interests=new Set([INTERESTS[a],INTERESTS[(a+3+i%5)%INTERESTS.length]]);
+    if(i%3===0)interests.add(INTERESTS[(a+5+i%2)%INTERESTS.length]);
+    return {name,interests:[...interests],join:i<=20?0:1+Math.floor((i-21)*10.5/17)};
+  });
+  return members.concat(['Тагир','Злата','Вадим','Мира'].map((name,i)=>({name,ex:true,leave:3+i*2})));
+}
 const people = [];
 {
-  const N = roster.members.length + 1;
+  const members = localPreview ? previewMembers() : roster.members;
+  const N = members.length + 1;
   const mk = i => {
     const k = (i + .5) / N, phi = Math.acos(1 - 2 * k), th = Math.PI * (1 + Math.sqrt(5)) * i, rad = .62 + rnd() * .42;
     return { i, x: Math.sin(phi) * Math.cos(th) * rad, y: Math.cos(phi) * rad * .78, z: Math.sin(phi) * Math.sin(th) * rad, hi: (h0 = Math.floor(rnd() * HUES.length)), color: HUES[h0], freq: 4 + rnd() * 9, ph: rnd() * TAU, spin: .6 + rnd() * 1.4, sx: 0, sy: 0, sr: 0, sa: 0, depth: 1, vis: 1, act: .5, act0: .2 + rnd() * .75, aph: rnd() * TAU, join: 0, leave: null, goals: [], vis2: 1 };
@@ -50,8 +66,10 @@ const people = [];
   const me = Object.assign(mk(0), { x: .06, y: .1, z: .5, color: '#ffffff', name: 'Ты', me: true, off: .08 });
   Object.defineProperties(me, { interests: { get: () => meState.interests }, now: { get: () => meState.now }, help: { get: () => meState.help }, city: { get: () => meState.city }, uni: { get: () => meState.uni ? meState.uni + (meState.course ? ', ' + meState.course + ' курс' : '') : '' }, tg: { get: () => meState.tg } });
   people.push(me);
-  roster.members.forEach(({ name, username }, index) => {
-    people.push(Object.assign(mk(index + 1), { name, tg: telegramHandle(username), interests: [], now: '', help: '' }));
+  members.forEach((member,index)=>{
+    const p=Object.assign(mk(index+1),{name:member.name,tg:telegramHandle(member.username),interests:[],now:'',help:''});
+    if(localPreview)Object.assign(p,member);
+    people.push(p);
   });
 }
 const present = (p, m) => m >= p.join && (p.leave == null || m < p.leave);
@@ -143,10 +161,10 @@ const historyStart=meetingMonths[0],historyEnd=Math.max(skyOffset+NOW_V,meetingM
 let historyTime=historyEnd,shownHistory=historyEnd,eventIndex=lastEvent;
 
 const NEWS = [
-  { id: 'n1', day: '20', mon: 'декабря', date: '20 декабря', time: '19:00', fmt: 'Онлайн', title: 'Разговорный клуб по английскому', text: 'Двадцать минут практики в парах', desc: ['Практикуем разговорный английский в парах. Двадцать минут на одну тему, потом меняем партнера и тему.', 'Уровень любой. Готовиться не нужно, достаточно прийти и говорить.'], where: 'Видеозвонок, ссылку пришлем в чат группы за час до начала', contact: ['Алина', '@alina_demo'] },
-  { id: 'n2', day: '22', mon: 'декабря', date: '22 декабря', time: '20:30', fmt: 'Онлайн', title: 'Созвон малых групп', text: 'Короткий отчет по привычкам за декабрь', desc: ['Каждая малая группа рассказывает, как прошел месяц: какие привычки держатся, что не получилось.', 'На созвон хватит пятнадцати минут на группу.'], where: 'Видеозвонок, ссылку пришлем в чат группы', contact: ['Мария', '@maria_demo'] },
-  { id: 'n3', reg: 'forms.example/newyear', day: '28', mon: 'декабря', date: '28 декабря', time: '18:00', fmt: 'Офлайн', title: 'Новогодняя встреча группы', text: 'Подведем итоги года и загадаем цели', desc: ['Вспоминаем, что было за год, смотрим на небо группы и загадываем цели на следующий.', 'Будет неформальная часть с чаем и играми. Можно привести с собой друга, предупреди организатора.'], where: 'Адрес уточняется, сообщим в чате группы', contact: ['Таисия', '@taisia_demo'] },
-  { id: 'n4', day: 'Февраль', mon: '2027', date: 'Февраль 2027', time: '', fmt: 'Офлайн', title: 'Встреча группы', text: 'Показываем харнесс и вносим цели вместе', desc: ['Покажем, как устроено небо группы, и вместе внесем цели и метрики.', 'Точную дату и место сообщим позже.'], where: 'Дата и место уточняются', contact: ['Мария', '@maria_demo'] }
+  { id: 'n1', day: '20', mon: 'декабря', date: '20 декабря', time: '19:00', fmt: 'Онлайн', title: 'Разговорный клуб по английскому', text: 'Двадцать минут практики в парах', desc: ['Практикуем разговорный английский в парах. Двадцать минут на одну тему, потом меняем партнера и тему.', 'Уровень любой. Готовиться не нужно, достаточно прийти и говорить.'], where: 'Ссылку на видеозвонок пришлем в чат группы за час до начала', contact: ['Алина', '@alina_demo'] },
+  { id: 'n2', day: '22', mon: 'декабря', date: '22 декабря', time: '20:30', fmt: 'Онлайн', title: 'Созвон малых групп', text: 'Короткий отчет по привычкам за декабрь', desc: ['Каждая малая группа рассказывает, как прошел месяц: какие привычки держатся, что не получилось.', 'На созвон хватит пятнадцати минут на группу.'], where: 'Ссылку на видеозвонок пришлем в чат группы', contact: ['Мария', '@maria_demo'] },
+  { id: 'n3', reg: 'forms.example/newyear', day: '28', mon: 'декабря', date: '28 декабря', time: '18:00', fmt: 'Офлайн', title: 'Новогодняя встреча группы', text: 'Подведем итоги года и загадаем цели', desc: ['Вспоминаем, что было за год, смотрим на небо группы и загадываем цели на следующий.', 'Будет неформальная часть с чаем и играми. Можно привести с собой друга, предупреди организатора.'], where: 'Адрес сообщим в чате группы', contact: ['Таисия', '@taisia_demo'] },
+  { id: 'n4', monthOnly: true, day: 'Февраль', mon: '2027', date: 'Февраль 2027', time: '', fmt: 'Офлайн', title: 'Встреча группы', text: 'Показываем харнесс и вносим цели вместе', desc: ['Покажем, как устроено небо группы, и вместе внесем цели и метрики.'], where: 'Точную дату и место сообщим позже', contact: ['Мария', '@maria_demo'] }
 ];
 const OTHER = [
   { id:'o1', title:'Команда на Новый год', text:'Ищем ведущего и трех помощников',
@@ -155,11 +173,11 @@ const OTHER = [
     cta:'Хочу в команду', to:'Таисии', contact:['Таисия','@taisia_demo'] },
   { id:'o2', title:'Английский в парах', text:'Ищем партнеров для разговорного клуба',
     desc:'Будем созваниваться раз в неделю и говорить по-английски по 20 минут. Алина подберет тебе пару, первый созвон уже на этой неделе',
-    need:['Подойдет любой уровень английского','Напиши, в какие дни тебе удобно созваниваться'], heading:'Как присоединиться',
+    need:['Подойдет любой уровень английского','Напиши, в какие дни тебе удобно созваниваться'], heading:'Как присоединиться',icon:'join',
     cta:'Откликнуться', to:'Алине', contact:['Алина','@alina_demo'] },
   { id:'o3', title:'Что обсудим в феврале?', text:'Предложи тему или формат встречи',
     desc:'Мария собирает идеи для февральской встречи. Предложи одну или две, а потом группа выберет лучшие голосованием',
-    need:['Тему для общего обсуждения','Формат, который хочешь попробовать'], heading:'Что можно предложить',
+    need:['Тему для общего обсуждения','Формат, который хочешь попробовать'], heading:'Что можно предложить',icon:'idea',
     cta:'Предложить идею', to:'Марии', contact:['Мария','@maria_demo'] }
 ];
 // Keep the full goal tracker available for a later version, with all prior data untouched.
@@ -266,7 +284,7 @@ function refreshCalendar(){
 const sky=$('#sky'),gx=sky.getContext('2d');
 const motionPref=matchMedia('(prefers-reduced-motion:reduce)');
 let still=motionPref.matches||!!settings.still;
-motionPref.addEventListener?.('change',e=>{still=e.matches||!!settings.still;if(still){shoot=null;stopPlay()}});
+motionPref.addEventListener?.('change',e=>{still=e.matches||!!settings.still;document.body.toggleAttribute('data-still',still);updateSkyMotion();if(still){shoot=null;stopPlay()}});
 let W = 0, H = 0, DPR = 1, bgStars = [];
 const back = document.createElement('canvas');
 /* ---------- themes: palettes for the canvas (the page colours live in CSS: body[data-theme]) ---------- */
@@ -287,7 +305,7 @@ const THEMES={
     base:[[0,'#040813'],[.62,'#0b1530'],[1,'#050a19']],
     clouds:[[.65,.24,.46,'#305292',.25],[.38,.8,.5,'#25447b',.21],[.95,.99,.48,'#a57436',.2]],
     mist:['#455caa','#967344'],mistA:.36,orbit:'#d5caac',center:'#405ca5',link:'#f5d399',spark:'#ffce7e',
-    hues:['#ffffff','#d5dfff','#fcebd4','#b1caff','#bccdff','#ffe2ad'],meGlow:'#ffe0a6',future:'#fae4b4'
+    hues:['#ffffff','#d5dfff','#fcebd4','#b1caff','#bccdff','#ffe2ad'],meGlow:'#ffe0a6',profileGlow:'#f3d4a9',future:'#fae4b4'
   },
   dawn:{...night,
     dark:false,blend:'source-over',bgA:1.55,mistA:.32,dustA:1.15,
@@ -309,49 +327,10 @@ for (const palette of Object.values(THEMES)){
 const THEME_NAMES = { violet: 'Основное', cosmos: 'Темное', dawn: 'Светлое' };
 if(!Object.hasOwn(THEMES,settings.theme))settings.theme=DEFAULT_THEME;
 let TH = THEMES[settings.theme];
-const themePicker=$('#theme-picker');
-const nativePicker=typeof themePicker.showPopover==='function';
-function closeThemePicker(){
-  if(nativePicker)themePicker.hidePopover();
-  else{
-    themePicker.hidden=true;
-    $('#theme-toggle').setAttribute('aria-expanded','false');
-  }
-}
-if(!nativePicker){
-  closeThemePicker();
-  $('#theme-toggle').onclick=()=>{
-    themePicker.hidden=!themePicker.hidden;
-    $('#theme-toggle').setAttribute('aria-expanded',String(!themePicker.hidden));
-  };
-  document.addEventListener('click',e=>{
-    if(!themePicker.hidden&&!e.target.closest('#theme-picker,#theme-toggle'))closeThemePicker();
-  });
-}
-Object.entries(THEME_NAMES).forEach(([key,label],i)=>{
-  const swatch=h('i',{'aria-hidden':'true',style:'background:'+THEMES[key].sw});
-  themePicker.append(h('button',{type:'button','data-theme':key,onclick:()=>{
-    themeButtons[i].click();
-    closeThemePicker();
-    $('#theme-toggle').focus({preventScroll:true});
-  }},swatch,label));
-});
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&(nativePicker?themePicker.matches(':popover-open'):!themePicker.hidden)){
-    e.stopPropagation();
-    closeThemePicker();
-    $('#theme-toggle').focus({preventScroll:true});
-  }
-},true);
 const ra = (c, a) => rgba(c, Math.min(1, a * TH.k));
 function applyTheme(name) {
   if (!Object.hasOwn(THEMES,name)) name = DEFAULT_THEME;
   TH = THEMES[name]; document.body.dataset.theme = name; settings.theme = name;
-  if (TH.dark) settings.lastDark = name;
-  const quick=$('#theme-toggle');
-  quick.title='Выбрать тему. Сейчас '+THEME_NAMES[name].toLowerCase()+' оформление';
-  quick.setAttribute('aria-label',quick.title);
-  for(const item of themePicker.children)item.setAttribute('aria-pressed',String(item.dataset.theme===name));
   const root = document.documentElement.style; TH.hues.forEach((c, i) => root.setProperty('--h' + i, c)); root.setProperty('--hm', TH.meColor);
   sprites.clear(); people.forEach(p => { p.color = p.me ? TH.meColor : TH.hues[p.hi % TH.hues.length] });
   if (W) paintBack();
@@ -420,8 +399,9 @@ addEventListener('resize', resize);
 
 const narrow = () => W <= 800;
 const SKY_ROTATION = .034;
+let skyPaused=false,skyTime=0;
 const cam = { yaw: .5, pitch: -.18, vyaw: 0, vpitch: 0 };
-const st = { cx: 0, cy: 0, r: 0 };
+const st = { cx: 0, cy: 0, r: 0, rx: 0, ry: 0 };
 let sel = -1, hover = -1, drag = null, dragMoved = 0, active = null, dragging = false;
 const mouse = { x: -999, y: -999, px: 0, py: 0 };
 const onSky = () => document.body.hasAttribute('data-sky') && !document.body.hasAttribute('data-list');
@@ -438,8 +418,10 @@ function mapBounds(){
 const sideways=matchMedia('(max-height:470px) and (min-width:560px)');
 function stage() {
   const b=mapBounds();
-  const radius=Math.min(b.width*.45,b.height*.49,420);
-  return {cx:(b.left+b.right)/2,cy:b.top+b.height/2,r:Math.max(radius,1)};
+  // Keep the star field nearly spherical even on a wide landscape display.
+  const ry=Math.max(1,Math.min(b.height*.50,b.width*.55,400));
+  const rx=Math.max(1,Math.min(b.width*.43,ry*1.04));
+  return {cx:(b.left+b.right)/2,cy:b.top+b.height/2,r:Math.min(rx,ry),rx,ry};
 }
 function label(text, x, y, a = 1, size = 12, weight = 500, align = 'center') {
   gx.globalCompositeOperation = 'source-over';
@@ -458,7 +440,7 @@ function frame(now) {
   const t = still ? 0 : (now - T0) / 1000, k = still ? 1 : 1 - Math.pow(.0012, dt);
   const target = onSky() ? stage() : st;
   if (!onSky()) st.r=0; else if (!st.r) Object.assign(st, target);
-  for (const p of ['cx', 'cy', 'r']) st[p] = lerp(st[p], target[p], k);
+  for (const p of ['cx', 'cy', 'r','rx','ry']) st[p] = lerp(st[p], target[p], k);
   gx.setTransform(DPR, 0, 0, DPR, 0, 0); gx.globalCompositeOperation = 'source-over';
   const mx = mouse.x < 0 ? 0 : mouse.x / W - .5, my = mouse.y < 0 ? 0 : mouse.y / H - .5;
   mouse.px = lerp(mouse.px, still ? 0 : mx, k * .5); mouse.py = lerp(mouse.py, still ? 0 : my, k * .5);
@@ -474,7 +456,10 @@ function frame(now) {
     if (shoot.life > 1) shoot = null;
   }
   shownM = still ? viewM : lerp(shownM, viewM, 1 - Math.pow(.02, dt));
-  if (onSky()) drawPeople(t, dt, k); else if (onHist()) {
+  if (onSky()){
+    if(!still&&!skyPaused)skyTime+=dt;
+    drawPeople(skyTime,dt);
+  }else if (onHist()) {
     shownHistory=still||playing||Math.abs(historyTime-shownHistory)<.001?historyTime:lerp(shownHistory,historyTime,1-Math.pow(.00001,dt));
     zoom = lerp(zoom, decade ? 1 : 0, still ? 1 : k * .8); drawTime(t) } else if (onMe()) drawMe(t, dt, k);
   gx.globalCompositeOperation = 'source-over';
@@ -531,35 +516,47 @@ function refreshSkyTies() {
   el.hidden = !linkedPeople.length && !active;
   const names = linkedPeople.map(p => p.name).join(', ');
   el.replaceChildren(h('dt', {}, linkedPeople.length ? caption : 'Связи'),
-    h('dd', {}, names || 'Сними фильтр или очисти поиск, чтобы увидеть связи'));
+    h('dd', {}, names || 'Очисти поиск, чтобы увидеть связи'));
 }
-function drawPeople(t, dt, k) {
-  if (!dragging) {
-    cam.yaw += cam.vyaw; cam.pitch = clamp(cam.pitch + cam.vpitch, -.8, .8); cam.vyaw *= .93; cam.vpitch *= .93;
-    if (!still) cam.yaw += dt * (sel < 0 ? SKY_ROTATION : .014);
+function drawPeople(t,dt) {
+  if (!dragging && !still && !skyPaused) {
+    // Integrate drag inertia in seconds, independent of the display refresh rate.
+    const decay=Math.exp(-6*dt), travel=(1-decay)/6;
+    cam.yaw+=cam.vyaw*travel+dt*(sel<0?SKY_ROTATION:.014);
+    cam.pitch=clamp(cam.pitch+cam.vpitch*travel,-.8,.8);
+    cam.vyaw*=decay;cam.vpitch*=decay;
   }
-  const { cx, cy, r } = st;
+  const {cx,cy,r,rx,ry}=st;
   const bounds=mapBounds(),limitTop=bounds.top+9,limitBottom=bounds.bottom-9;
   skyLabels=[];
   if(bounds.height<35||bounds.width<40)return;
-  const stretch=bounds.height<210?clamp(bounds.width*.41/r,1,4):1;
   const cY = Math.cos(cam.yaw), sY = Math.sin(cam.yaw), cP = Math.cos(cam.pitch), sP = Math.sin(cam.pitch);
   glow(cx, cy, r * .95, TH.center, .34); glow(cx, cy, 26 + Math.sin(t * .5) * 2, TH.centerCore, .55);
-  dashedOrbit(cx,cy,r*stretch*1.12,r*.43,-.32/stretch,.36,[2,7],t*.3);
-  dashedOrbit(cx,cy,r*stretch*.86,r*.98,.5/stretch,.22,[2,9],-t*.3);
+  gx.save();
+  gx.translate(cx,cy);gx.scale(rx/r,ry/r);
+  dashedOrbit(0,0,r*1.07,r*.47,-.42,.39,[2,7],t*.3);
+  dashedOrbit(0,0,r*.78,r*.94,.58,.29,[2,8],-t*.3);
+  gx.restore();
   for (const L of people) {
     L.vis = presence(L, shownM); L.act = actAt(L, shownM);
     const x1 = L.x * cY - L.z * sY, z1 = L.x * sY + L.z * cY, y1 = L.y * cP - z1 * sP, z2 = L.y * sP + z1 * cP, p = 2.7 / (2.7 - z2);
-    let x = cx + x1 * r * stretch * p * .98, y = cy + y1 * r * p * .98 + Math.sin(t * L.spin * .3 + L.ph) * 1.6;
+    let x = cx + x1 * rx * p * .98, y = cy + y1 * ry * p * 1.08 + Math.sin(t * L.spin * .3 + L.ph) * 1.6;
     L.depth = clamp((z2 + 1.1) / 2.2, 0, 1);
     const hit = active ? (active.has(L.i) ? 1 : .13) : 1, shimmer = still ? 1 : .93 + .07 * Math.sin(t * .35 + L.ph);
-    L.sx = x; L.sy = y; L.sr = (9 + 15 * p * p * .62) * (.58 + L.act * 1.1) * (active && active.has(L.i) ? 1.25 : 1);
+    // Carry a little of the last contact displacement across frames. At a
+    // crossing the stars slide past one another instead of swapping sides.
+    const memory=still?0:Math.exp(-dt*5);
+    L.baseX=x;L.baseY=y;
+    L.sx=x+(L.offsetX||0)*memory;
+    L.sy=y+(L.offsetY||0)*memory;
+    L.sr = (9 + 15 * p * p * .62) * (.58 + L.act * 1.1) * (active && active.has(L.i) ? 1.25 : 1);
     L.sa = (.45 + L.depth * .55) * hit * (.3 + .7 * L.act) * shimmer * L.vis;
   }
   const order = people.filter(L => L.vis > .02).sort((a, b) => a.depth - b.depth);
   // Gently separate coincident projections without changing anyone's 3D position.
-  const visible=active?order.filter(p=>active.has(p.i)):order;
-  const separation=clamp(r*Math.sqrt(stretch)*.18,14,26);
+  // Keep the solver in roster order. Depth sorting is for paint only.
+  const visible=people.filter(p=>p.vis>.02&&(!active||active.has(p.i)));
+  const separation=clamp(Math.sqrt(rx*ry)*.16,14,28);
   for(let pass=0;pass<4;pass++){
     for(let i=0;i<visible.length;i++){
       const a=visible[i];
@@ -573,7 +570,8 @@ function drawPeople(t, dt, k) {
       }
     }
   }
-  for(const p of visible){
+  for(const p of people){
+    p.offsetX=p.sx-p.baseX;p.offsetY=p.sy-p.baseY;
     p.sx=clamp(p.sx,bounds.left+12,bounds.right-12);
     p.sy=clamp(p.sy,bounds.top+9,bounds.bottom-9);
   }
@@ -646,8 +644,10 @@ function drawPeople(t, dt, k) {
         if(labels.some(b=>Math.abs(cx-b.x)<b.w+w&&Math.abs(cy-b.y)<18))return false;
         return !visible.some(p=>p!==L&&p.vis>.5&&(!nb||nb.has(p.i))&&Math.abs(p.sx-cx)<w+gap*.6&&Math.abs(p.sy-cy)<gap);
       };
-      const spot=candidates.find(p=>fits(p,12))||((focus||L.me||match)&&candidates.find(p=>fits(p,7)));
+      const preferred=candidates[L.labelPosition];
+      const spot=(preferred&&fits(preferred,8)?preferred:null)||candidates.find(p=>fits(p,12))||((focus||L.me||match)&&candidates.find(p=>fits(p,7)));
       if(spot){
+        L.labelPosition=candidates.indexOf(spot);
         const [x,y]=spot;
         labels.push({x,y,w,i:L.i});
         label(L.name,x,y,focus || match || L.me ? .98 : .72, focus ? 14 : 12, focus ? 600 : 500);
@@ -853,26 +853,33 @@ function pick(x, y) {
   if(bd>6&&name&&(!active||active.has(name.i)))return name.i;
   return best;
 }
-sky.addEventListener('pointerdown', e => { if (!onSky()) return; drag = { x: e.clientX, y: e.clientY }; dragMoved = 0; dragging = true; sky.setPointerCapture(e.pointerId) });
+sky.addEventListener('pointerdown', e => { if (!onSky()) return; cam.vyaw=cam.vpitch=0; drag = { x:e.clientX,y:e.clientY,ts:e.timeStamp }; dragMoved = 0; dragging = true; sky.setPointerCapture(e.pointerId) });
 sky.addEventListener('pointermove', e => {
   mouse.x = e.clientX; mouse.y = e.clientY;
-  if (drag) { previewPeer(-1); const dx = e.clientX - drag.x, dy = e.clientY - drag.y; dragMoved += Math.abs(dx) + Math.abs(dy); cam.vyaw = -dx * .005; cam.vpitch = dy * .004; cam.yaw += cam.vyaw; cam.pitch = clamp(cam.pitch + cam.vpitch, -.8, .8); drag = { x: e.clientX, y: e.clientY }; hideHint(); return }
+  if (drag) {
+    previewPeer(-1);
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    const seconds=clamp((e.timeStamp-drag.ts)/1000,.008,.08);
+    dragMoved+=Math.abs(dx)+Math.abs(dy);
+    const yaw=-dx*.004,pitch=dy*.0035;
+    cam.yaw+=yaw;cam.pitch=clamp(cam.pitch+pitch,-.8,.8);
+    cam.vyaw=lerp(cam.vyaw,clamp(yaw/seconds,-1.7,1.7),.45);
+    cam.vpitch=lerp(cam.vpitch,clamp(pitch/seconds,-1.2,1.2),.45);
+    drag={x:e.clientX,y:e.clientY,ts:e.timeStamp};
+    return;
+  }
   const target = e.pointerType !== 'touch' && onSky() ? pick(e.clientX, e.clientY) : -1;
   previewPeer(target);
   sky.style.cursor = target >= 0 ? 'pointer' : 'grab';
 });
 sky.addEventListener('pointerleave', () => { mouse.x = mouse.y = -999; previewPeer(-1) });
-const endDrag = e => { if (!drag) return; const was = dragMoved < 6; drag = null; dragging = false; if (was) { const i = pick(e.clientX, e.clientY); if (i >= 0) { openCard(i); hideHint() } else if (sel >= 0) closeCard() } };
-sky.addEventListener('pointerup', endDrag); sky.addEventListener('pointercancel', () => { drag = null; dragging = false });
+const endDrag = e => { if (!drag) return; const was = dragMoved < 6; if(was||still||skyPaused||e.timeStamp-drag.ts>70)cam.vyaw=cam.vpitch=0; drag = null; dragging = false; if (was) { const i = pick(e.clientX, e.clientY); if (i >= 0) { openCard(i); hideHint() } else if (sel >= 0) closeCard() } };
+sky.addEventListener('pointerup', endDrag); sky.addEventListener('pointercancel', () => { drag=null; dragging=false; cam.vyaw=cam.vpitch=0 });
 applyTheme(settings.theme); resize(); requestAnimationFrame(frame);
 
 
 /* The same projected position drives both the star and its tab.
    Use a shared phase so that the four targets never overtake each other. */
-// Use the offline preview only in a local copy with no connected group.
-const localPreview = (location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname))
-  && !globalThis.neboRoster && !globalThis.neboAdmin && !globalThis.neboAsk && !globalThis.neboNews
-  ? createAdminPreview() : null;
 const profileTabs=localPreview?.tabs ?? roster.profileTabs;
 const HOMEWORK_TITLE='Домашние задания';
 const PROFILE_SECTIONS=[['about','О себе'],['goals','Цели'],['habits','Привычки'],['homework','Задания'],['notes','Заметки']];
@@ -882,47 +889,50 @@ function profileSections(keys){
 }
 const ME_SECTIONS=profileSections(profileTabs);
 const profileStage=$('#me-stage');
-let profileLayout=null,orbitPaths=[],mePlanets=[],orbitPhase=0;
+let profileLayout=null,mePlanets=[],orbitPhase=0;
 let pointerNear=false,pressed=false,holdUntil=0;
-function projectOrbit(o,a){
-  const c=Math.cos(a),s=Math.sin(a);
-  const k=o.offset/Math.hypot(o.b*c,o.a*s);
-  const u=c*(o.a+o.b*k),v=s*(o.b+o.a*k);
-  return {x:u*o.cos-v*o.sin,y:u*o.sin+v*o.cos};
-}
-function ringPath(a,b,tilt,offset){
-  const o={a,b,offset,cos:Math.cos(tilt),sin:Math.sin(tilt),path:new Path2D()};
-  for(let i=0;i<360;i++){
-    const p=projectOrbit(o,i*TAU/360);
-    if(i)o.path.lineTo(p.x,p.y);else o.path.moveTo(p.x,p.y);
-  }
-  o.path.closePath();
-  return o;
+// Project a single inclined circle. Perspective speeds up the near part
+// of the trajectory and compresses the far side of the orbit.
+function projectOrbit(o,angle){
+  const z=Math.sin(angle),scale=1/(1-o.perspective*z);
+  const u=o.a*o.widthFactor*Math.cos(angle)*scale;
+  const v=o.b*(z-o.perspective)*scale;
+  return {x:u*o.cos-v*o.sin,y:u*o.sin+v*o.cos,depth:(v/o.b+1)*.5};
 }
 function alignTabs(){
   if(!profileLayout)return;
   for(const p of mePlanets){
-    const point=projectOrbit(orbitPaths[p.idx],p.a+orbitPhase);
-    p.x=profileLayout.cx+point.x;p.y=profileLayout.cy+point.y;
+    const point=projectOrbit(profileLayout,p.a+orbitPhase);
+    p.x=profileLayout.cx+point.x;p.y=profileLayout.cy+point.y;p.depth=point.depth;
     p.btn.style.transform='translate3d('+(p.x-profileLayout.halfWidth)+'px,'+(p.y-13)+'px,0)';
   }
 }
 function placeOrbits(){
   const b=profileStage.getBoundingClientRect();
   if(!b.width||!b.height)return;
-  const small=b.height<205;
   const halfWidth=profileStage.querySelector('button').offsetWidth/2;
-  const rx=Math.min(b.width/2-halfWidth,b.height*1.04),ry=Math.min(b.height/2-(small?26:31),rx*1.13);
-  const tilt=small?-.065:-.10;
-  profileLayout={halfWidth,cx:b.width/2,cy:b.height/2-9,height:b.height,width:b.width};
-  // The straight sides of a flat ellipse need the same clearance as its ends.
-  const gap=Math.min(29,.27*Math.min(rx,ry));
-  const ring=d=>ringPath(rx-gap,ry-gap,tilt,d);
-  orbitPaths=[ring(gap),ring(0)];
-  mePlanets=ME_SECTIONS.map(([key,name],i)=>({
-    i,key,name,a:-Math.PI*.7+i*TAU/ME_SECTIONS.length,idx:i%2,
-    btn:$('#me-tabs [data-k="'+key+'"]')
-  }));
+  const rx=Math.max(1,Math.min(b.width/2-halfWidth-1,b.height*1.04));
+  const extent=Math.max(1,b.height/2-26);
+  // Increase the inclination only if every target stays easy to tap.
+  const space=clamp((Math.min(rx*.76,extent)-60)/37,0,1);
+  const tilt=-Math.min(.35,extent/rx*lerp(.25,.55,space));
+  const sin=Math.sin(tilt),cos=Math.cos(tilt);
+  const ry=Math.min(Math.sqrt(Math.max(1,extent**2-(rx*sin)**2))/cos,rx*lerp(.90,.63,space));
+  const perspective=lerp(.065,.195,space);
+  const path=new Path2D();
+  path.ellipse(0,0,rx,ry,tilt,0,TAU);
+  const layer=document.createElement('canvas');
+  layer.width=Math.ceil(b.width*DPR);
+  layer.height=Math.ceil(b.height*DPR);
+  profileLayout={halfWidth,cx:b.width/2,cy:b.height/2-9,height:b.height,width:b.width,
+    a:rx,b:ry,sin,cos,perspective,widthFactor:Math.sqrt(1-perspective**2),path,layer};
+  const range=document.createRange();
+  mePlanets=ME_SECTIONS.map(([key],i)=>{
+    const btn=$('#me-tabs [data-k="'+key+'"]');
+    range.selectNodeContents(btn);
+    const halfLabel=range.getBoundingClientRect().width*.5;
+    return {i,key,btn,halfLabel,a:-Math.PI*.79+i*TAU/ME_SECTIONS.length};
+  });
   alignTabs();
 }
 new ResizeObserver(placeOrbits).observe(profileStage);
@@ -934,6 +944,47 @@ profileStage.addEventListener('pointermove',e=>{
 profileStage.addEventListener('pointerleave',()=>{pointerNear=false});
 profileStage.addEventListener('pointerdown',()=>{pressed=true;holdUntil=performance.now()+700});
 for(const event of ['pointerup','pointercancel','blur'])window.addEventListener(event,()=>{pressed=false});
+// Soften the line behind the labels on its own layer. This keeps the sky
+// visible through the gaps without hard edges or opaque label backgrounds.
+function drawProfileRim({a,b,sin,cos,cx,cy,width,height,path,layer},tint){
+  const g=layer.getContext('2d');
+  g.setTransform(DPR,0,0,DPR,cx*DPR,cy*DPR);
+  g.clearRect(-cx,-cy,width,height);
+  g.globalCompositeOperation='source-over';
+  const rim=g.createLinearGradient(sin*b,-cos*b,-sin*b,cos*b);
+  rim.addColorStop(0,rgba(TH.orbit,.065));
+  rim.addColorStop(.28,rgba(TH.orbit,.14));
+  rim.addColorStop(.61,rgba(tint,.34));
+  rim.addColorStop(.9,rgba(tint,.6));
+  rim.addColorStop(1,rgba(tint,.78));
+  g.strokeStyle=rim;
+  g.lineWidth=1.1;
+  g.stroke(path);
+  const active=mePlanets.find(p=>p.key===meTab);
+  if(active){
+    const x=active.x-cx,y=active.y-cy;
+    const glint=g.createRadialGradient(x,y,0,x,y,Math.min(66,a*.45));
+    glint.addColorStop(0,rgba(tint,.97));
+    glint.addColorStop(.55,rgba(tint,.27));
+    glint.addColorStop(1,rgba(tint,0));
+    g.lineWidth=1.5;
+    g.strokeStyle=glint;
+    g.stroke(path);
+  }
+  g.globalCompositeOperation='destination-out';
+  const fade=g.createRadialGradient(0,0,.52,0,0,1);
+  fade.addColorStop(0,'#000');
+  fade.addColorStop(1,'transparent');
+  g.fillStyle=fade;
+  for(const p of mePlanets){
+    g.save();
+    g.translate(p.x-cx,p.y-cy+19);
+    g.scale(p.halfLabel+18,16);
+    g.fillRect(-1,-1,2,2);
+    g.restore();
+  }
+  gx.drawImage(layer,-cx,-cy,layer.width/DPR,layer.height/DPR);
+}
 function drawMe(t,dt){
   const box=profileStage.getBoundingClientRect();
   if(!box.height)return;
@@ -945,38 +996,29 @@ function drawMe(t,dt){
     alignTabs();
   }
   gx.save();
-  const wave=still?.45:(1-Math.cos(t*TAU/3.6))*.5;
+  const wave=still?.5:(1-Math.cos(t*TAU/5.8))*.5;
   gx.globalCompositeOperation=TH.blend;
-  glow(x,y,cy*1.14,TH.center,TH.dark?.31:.24);
-  gx.save();gx.translate(x,y);
-  gx.strokeStyle=rgba(TH.orbit,.31);
-  gx.lineWidth=.85;
-  for(const o of orbitPaths)gx.stroke(o.path);
-  gx.restore();
-  for(const L of people){
-    if(L.me||L.ex)continue;
-    const a=L.ph+t*.013*L.spin,d=.78+(L.i*13%25)/25*.22;
-    glow(x+Math.cos(a)*cx*d,y+Math.sin(a)*cy*d,4.6,TH.star,.15+L.act*.25);
-  }
-  const size=Math.min(1,box.height/212);
-  glow(x,y,(40+wave*26)*size,TH.meGlow,.55+.39*wave);
-  if(!TH.dark)glow(x,y,(27+wave*14)*size,TH.center,.92);
-  softRays(x,y,(20+wave*13)*size,TH.core,.55+.36*wave);
-  glow(x,y,(8.5+wave*5)*size,TH.core,1);
+  gx.translate(x,y);
+  const light=TH.profileGlow??TH.meGlow;
+  drawProfileRim(profileLayout,light);
+  const size=Math.min(1,box.height/232);
+  // The star and the ellipse share a center. Perspective affects only the moving stars.
+  glow(0,0,cy*1.14,TH.center,TH.dark?.34:.24);
+  glow(0,0,(44+wave*5)*size,TH.centerCore,.5);
+  glow(0,0,22*size,TH.dark?'#8fbdff':TH.center,.52);
+  orbitLight(0,0,8*size,(30+wave*4)*size,1,.78);
   for(const p of mePlanets){
-    const active=p.key===meTab,px=box.left+p.x,py=box.top+p.y;
+    const active=p.key===meTab,px=p.x-cx,py=p.y-cy;
+    const near=p.depth,scale=.70+.56*near;
     const pulse=still?0:Math.sin(t*1.1+p.i);
-    const o=orbitPaths[p.idx];
-    for(let i=1;i<=27;i++){
-      const point=projectOrbit(o,p.a+orbitPhase-i*.014);
-      glow(x+point.x,y+point.y,3.8-i*.09,TH.orbit,(1-i/27)*(active?.58:.32));
-    }
-    glow(px,py,active?37+pulse*3:21+pulse*2,TH.meGlow,active?.97:.72);
-    if(!TH.dark)glow(px,py,active?21:15,TH.center,.96);
-    orbitLight(px,py,active?12:8,active?19:11,1,active?.84:.68);
-    if(active) {
-      gx.save();gx.lineWidth=1;gx.strokeStyle=rgba(TH.dark?TH.core:TH.orbit,.73);
-      gx.beginPath();gx.arc(px,py,10,0,TAU);gx.stroke();gx.restore();
+    const intensity=active?.98:.5+.37*near;
+    glow(px,py,((active?31:20)+pulse*1.6)*scale,light,intensity);
+    if(!TH.dark)glow(px,py,(active?19:14)*scale,TH.center,.88);
+    glow(px,py,(active?9:7)*scale,TH.profileGlow??TH.core,.86+.14*near);
+    softRays(px,py,(active?17:11)*scale,light,active?.88:.5+.25*near);
+    if(active){
+      gx.lineWidth=1.1;gx.strokeStyle=rgba(TH.dark?light:TH.orbit,.9);
+      gx.beginPath();gx.arc(px,py,9+near*2,0,TAU);gx.stroke();
     }
   }
   gx.restore();
@@ -1015,15 +1057,45 @@ function go(id, keepCard) {
   if(entry&&!closeEntry(false))return;
   dismissToast();
   if (playing) stopPlay();
-  if (id!=='me' && $('#me-stage').hidden)showSettings(false,false);
-  $('#settings-open').hidden=id!=='me'||$('#me-stage').hidden;
+  const inSettings=id==='settings',inAdmin=id==='admin';
+  if(inAdmin && $('#admin-open').hidden)return;
+  $('body>header').hidden=inAdmin;
+  $('body>nav').hidden=inAdmin;
+  const previous=$('nav button[aria-current]');
+  const returning=!$('#settings').hidden && previous?.dataset.go===id;
+  if(inSettings){
+    const labels={news:'К новостям',group:'К группе',chat:'К чату',me:'К профилю'};
+    $('#settings-back span').textContent=labels[previous.dataset.go];
+  }else if(!$('#settings').hidden){
+    closePasswordForm();
+    $('#pane-archive').hidden=true;
+    $('#archive-open').setAttribute('aria-expanded','false');
+  }
+  $('#pane-set').hidden=!inSettings;
+  $('#settings-open').hidden=inSettings||inAdmin;
+  $('#settings-open').setAttribute('aria-expanded',String(inSettings));
   if(id!=='me'){pointerNear=false;pressed=false}
   document.body.dataset.page = id;
   $$('main>section').forEach(s => s.hidden = s.dataset.s !== id);
-  $$('nav button').forEach(b => b.dataset.go === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if(!inSettings&&!inAdmin) $$('nav button').forEach(b => b.dataset.go === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (!keepCard) closeCard(false);
   syncSky();
-  document.title=($('nav button[aria-current]').textContent.trim())+' — Небо Поколения';
+  if(inAdmin){
+    document.title='Панель администратора — Небо Поколения';
+    $('#admin-scroll').scrollTop=0;
+    $('#admin-back').focus({preventScroll:true});
+    return;
+  }
+  document.title=(inSettings?'Настройки':$('nav button[aria-current]').textContent.trim())+' — Небо Поколения';
+  if(inSettings){
+    $('#pane-set').scrollTop=0;
+    $('#settings-back').focus({preventScroll:true});
+    return;
+  }
+  if(returning){
+    $('#settings-open').focus({preventScroll:true});
+    return;
+  }
   const hd = document.querySelector('main>section[data-s='+id+']'); hd.tabIndex = -1; hd.focus({ preventScroll: true });
   if (id === 'news') loadNews();
 }
@@ -1069,7 +1141,6 @@ let pickMe=makeProfileTabs(), pendingProfileTabs=null;
 function applyProfileTabs(keys){
   // The participant may have left settings while the server was confirming the change.
   if(entry){pendingProfileTabs=keys;return}
-  const behindSettings=$('#me-stage').hidden;
   const focusTab=$('#me-tabs').contains(document.activeElement);
   for(const [key] of PROFILE_SECTIONS)$('#pane-'+key).hidden=true;
   ME_SECTIONS.splice(0,ME_SECTIONS.length,...profileSections(keys));
@@ -1077,31 +1148,14 @@ function applyProfileTabs(keys){
   pickMe=makeProfileTabs();
   if(!ME_SECTIONS.some(([key])=>key===meTab))meTab='about';
   pickMe(meTab,focusTab);
-  $('#pane-'+meTab).hidden=behindSettings;
   profileLayout=null;
 }
 function setMe(k,focus=false){
   if(entry&&!closeEntry(false))return;
-  if($('#me-stage').hidden)showSettings(false,false);
   pickMe(k,focus);
 }
-function showSettings(show,focus=true){
-  dismissToast();
-  if(!$('#pane-admin').hidden)showAdmin(false,false);
-  if(!show)closePasswordForm();
-  const btn=$('#settings-open');
-  $('#pane-set').hidden=!show;
-  $('#pane-archive').hidden=true;
-  $('#archive-open').setAttribute('aria-expanded','false');
-  $('#me-stage').hidden=show;
-  $('#pane-'+meTab).hidden=show;
-  btn.hidden=show||document.body.dataset.page!=='me';
-  btn.setAttribute('aria-expanded',String(show));
-  if(show)$('#pane-set').scrollTop=0;
-  if(focus)(show?$('#settings-back'):btn).focus({preventScroll:true});
-}
-$('#settings-open').onclick=()=>showSettings(true);
-$('#settings-back').onclick=()=>showSettings(false);
+$('#settings-open').onclick=()=>go('settings');
+$('#settings-back').onclick=()=>go($('nav button[aria-current]').dataset.go);
 setGroup('sky');setMe('about');
 
 /* ---------- news ---------- */
@@ -1266,11 +1320,11 @@ function eventAction(n) {
 
 const rightMark=()=>h('span',{class:'to-detail','aria-hidden':'true',innerHTML:'<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>'});
 function eventLabel(n){
-  return h('div',{class:'day'+(!n.time?' month':'')},h('strong',{},n.day),h('small',{},n.mon));
+  return h('div',{class:'day'+(n.monthOnly?' month':'')},h('strong',{},n.day),h('small',{},n.mon));
 }
 function senderLabel(n){
   return h('div',{class:'day sender'},
-    h('span',{class:'sender-star','aria-hidden':'true'},h('span',{class:'sender-core'})),h('small',{},n.author || n.contact[0]));
+    h('span',{class:'sender-star','aria-hidden':'true'},h('span',{class:'sender-core'})),h('small',{},n.author || n.contact?.[0] || 'Группа'));
 }
 function listRow(n){
   const event=!!n.date;
@@ -1283,6 +1337,7 @@ function listRow(n){
   const meta=h('div',{class:'meta',id:'meta-'+n.id});
   if(event){
     if(n.time)meta.append(h('time',{},n.time));
+    if(n.monthOnly)meta.append(h('span',{},'Дату уточним'));
     if(n.fmt)meta.append(fmtTag(n.fmt));
   }else meta.textContent=n.text;
   title.setAttribute('aria-describedby',label.id+' '+meta.id+(n.reg?' reg-'+n.id:'')+(status&&!status.hidden?' '+status.id:''));
@@ -1318,12 +1373,14 @@ function showNewsList(back=false){
 }
 // Announcements show a contact. No message is composed or sent.
 function announcementContact(n){
-  const box=h('div',{class:'announcement-action'});
+  const box=h('div',{class:'announcement-action event-action'});
   const contact=h('span',{class:'contact-handle'},n.contact[1]);
   const copy=h('button',{class:'copy-contact',type:'button','aria-label':'Скопировать ник '+n.contact[1]},'Скопировать ник');
-  const panel=h('div',{class:'contact-panel',id:'announcement-contact',hidden:true},
-    h('h3',{},'Напиши '+n.to+' в Telegram'),
-    h('div',{class:'contact-line'},contact,copy),h('p',{class:'hint'},'В демо указан вымышленный контакт'));
+  const panel=h('div',{class:'contact-panel event-facts',id:'announcement-contact',hidden:true},
+    detailFact('message','Напиши '+n.to+' в Telegram',[
+      h('div',{class:'contact-line'},contact,copy),
+      h('p',{class:'event-note'},'В демо указан вымышленный контакт')
+    ]));
   const action=h('button',{class:'go',type:'button','aria-expanded':'false','aria-controls':panel.id},n.cta);
   action.onclick=()=>{
     panel.hidden=!panel.hidden;
@@ -1341,8 +1398,51 @@ function announcementContact(n){
       toast('Ник выделен. Выбери «Скопировать»');
     }
   };
-  box.append(action,panel);
+  box.append(h('div',{class:'event-controls'},action),panel);
   return box;
+}
+
+// Event and announcement details share the same byline and information rows.
+const detailIcons={
+  calendar:'M7 3v4m10-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z',
+  video:'M5 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM16 10l5-3v10l-5-3',
+  pin:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z',
+  person:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 6 0 0 1 16 0',
+  heart:'M12 20.5 4 13C-2 7 6.5 0 12 6.5 17.5 0 26 7 20 13Z',
+  join:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21a7 6 0 0 1 14 0m3-15v6m-3-3h6',
+  idea:'M9 17c0-3-4-4-4-9a7 7 0 0 1 14 0c0 5-4 6-4 9ZM9 20h6m-4 2h2',
+  message:'M21 12a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.1-4.8A9 9 0 1 1 21 12ZM8 10h8m-8 4h5',
+};
+function detailIcon(symbol){
+  return h('span',{class:'event-icon','aria-hidden':'true',
+    innerHTML:'<svg viewBox="0 0 24 24"><path d="'+detailIcons[symbol]+'"/></svg>'});
+}
+function detailFact(symbol,label,value){
+  return h('div',{class:'event-fact'},detailIcon(symbol),h('div',{},h('h3',{},label),value));
+}
+function newsInfo(n){
+  const event=!!n.date;
+  const byline=event?n.date+(n.time?', '+n.time:''):n.author||n.contact?.[0]||'Группа';
+  const meta=h('div',{class:'meta big'},
+    h('span',{class:'event-when'},detailIcon(event?'calendar':'person'),byline),n.fmt?fmtTag(n.fmt):null);
+  const paragraphs=Array.isArray(n.desc)?n.desc:n.desc.split(/\n\s*\n/);
+  const items=[meta,...paragraphs.map(t=>h('p',{class:'desc'},t))];
+  const facts=h('div',{class:'event-facts'});
+  if(n.heading&&n.need?.length){
+    facts.append(detailFact(n.icon||'heart',n.heading,h('ul',{class:'announcement-items'},n.need.map(x=>h('li',{},x)))));
+  }
+  if(n.where){
+    const online=n.fmt==='Онлайн';
+    const label=n.monthOnly?'Когда и где':online?'Как подключиться':'Где встречаемся';
+    const place=/^https?:\/\/\S+$/i.test(n.where)
+      ? h('a',{class:'link',href:n.where,target:'_blank',rel:'noopener noreferrer'},n.where)
+      : h('p',{},n.where);
+    facts.append(detailFact(online?'video':'pin',label,place));
+  }
+  if(event&&n.contact)facts.append(detailFact('person','Контакт',h('p',{class:'event-contact'},
+    n.contact[0],h('span',{class:'contact-handle'},n.contact[1]))));
+  if(facts.childElementCount)items.push(facts);
+  return items;
 }
 
 function openNews(n,from,origin=null) {
@@ -1355,21 +1455,8 @@ function openNews(n,from,origin=null) {
   box.replaceChildren(
     h('button',{class:'back',type:'button',onclick:()=>showNewsList(true)},h('span',{innerHTML:BACK_ICON}),origin?'К чату':ev?'К мероприятиям':'К объявлениям'),
     h('h2',{id:'nd-t',tabindex:'-1'},n.title));
-  if(ev){
-    box.append(h('div',{class:'meta big'},h('span',{},n.date+(n.time?', '+n.time:'')),n.fmt?fmtTag(n.fmt):null),
-      ...n.desc.map(t=>h('p',{class:'desc'},t)));
-    if(n.where)box.append(h('h3',{},n.published?'Место':n.fmt==='Онлайн'?'Где':'Адрес'),
-      /^https?:\/\/\S+$/i.test(n.where)
-        ? h('a',{class:'link',href:n.where,target:'_blank',rel:'noopener noreferrer'},n.where)
-        : h('p',{},n.where));
-  }else{
-    box.append(h('p',{class:'desc'},n.desc));
-    if(n.heading)box.append(h('h3',{},n.heading),h('ul',{},n.need.map(x=>h('li',{},x))));
-  }
-  if(ev){
-    if(n.contact)box.append(h('h3',{},'Контакты'),h('p',{},n.contact[0]+', '+n.contact[1]));
-    box.append(eventAction(n));
-  }
+  box.append(...newsInfo(n));
+  if(ev)box.append(eventAction(n));
   else if(n.contact)box.append(announcementContact(n));
   $('#news-list').hidden=true;$('#other-list').hidden=true;
   box.hidden=false;pane.scrollTop=0;$('#nd-t').focus({preventScroll:true});
@@ -1378,19 +1465,15 @@ function openNews(n,from,origin=null) {
 setNews('events');
 renderNews();
 /* ---------- sky: search, list, time ---------- */
-let query = '', topicFilter = '';
-const topicSel = $('#topic');
-topicSel.append(h('option', { value: '' }, 'Все интересы'), ...INTERESTS.map(n => h('option', { value: n }, n)));
+let query = '', searchBeforeSelf = '';
 function setFilter() {
   if(sel>=0 && document.body.dataset.page==='group')closeCard(false);
   const qq = folded(query.trim());
   $('#people').scrollTop=0;
-  if (!qq && !topicFilter) active = null;
+  if (!qq) active = null;
   else {
     const qt = topicsFromText(qq);
     active = new Set(people.filter(p => {
-      if (topicFilter && !p.interests.includes(topicFilter)) return false;
-      if (!qq) return true;
       return [p.name,p.tg,p.city,p.uni,p.help,p.now,...p.interests,p.me?meState.interestsText:'']
         .some(value=>value&&folded(value).includes(qq)) || qt.some(n => p.interests.includes(n));
     }).map(p => p.i));
@@ -1408,14 +1491,15 @@ function renderList() {
   const q=folded(query.trim());
   if(q)list.sort((a,b)=>Number([folded(b.name),folded(b.tg)].includes(q))-Number([folded(a.name),folded(a.tg)].includes(q)));
   const count=active?list.length+' из '+members.length:members.length+' '+plural(members.length,'человек','человека','человек');
-  $('#time-count').textContent=count;
+  $('#time-count').textContent=active?'Найдено '+count:members.length+' '+plural(members.length,'участник','участника','участников');
   $('#list-meta').hidden=!on;
+  $('#find-self').hidden=on||!!roster.chooseGroup;
   $('#latest').hidden=month===NOW_M;
   $('#list-count').textContent=count;
   $('#no-people').hidden=on||!!list.length;
   if(!on)return;
   if(roster.chooseGroup)box.append(h('p',{class:'empty-state'},'Выбери группу командой /group в чате с ботом и открой приложение заново.'));
-  if(!list.length)box.append(h('p',{class:'empty-state'},'Никого не нашли. Попробуй изменить запрос или фильтр'));
+  if(!list.length)box.append(h('p',{class:'empty-state'},'Никого не нашли. Попробуй изменить запрос'));
   for(const p of list){
     const detail=[p.tg,p.city,p.uni,p.help,p.now].find(v=>q&&v&&folded(v).includes(q));
     const interests=p.me&&meState.interestsText?meState.interestsText:p.interests.slice(0,2).join(', ');
@@ -1425,7 +1509,15 @@ function renderList() {
   }
 }
 $('#latest').onclick=()=>{setMonth(NOW_V,true);$('#people').scrollTop=0;$('#mode').focus({preventScroll:true})};
-$('#find').oninput=e=>{query=e.target.value;setFilter()};
+$('#find').oninput=e=>{searchBeforeSelf='';query=e.target.value;setFilter()};
+$('#find-self').onclick=()=>{
+  if(active&&!active.has(0)){
+    searchBeforeSelf=query;
+    $('#find').value=query='';
+    setFilter();
+  }
+  openCard(0);
+};
 $('#find').onkeydown=e=>{
   if(e.key==='Enter'&&!e.isComposing){
     e.preventDefault();
@@ -1433,7 +1525,6 @@ $('#find').onkeydown=e=>{
     ($('#people button')||$('#mode')).focus();
   }
 };
-topicSel.onchange=()=>{topicFilter=topicSel.value;setFilter()};
 const listIcon=$('#mode svg').outerHTML;
 const skyIcon='<svg viewBox="0 0 24 24"><path d="M12 2c1 7 3 9 10 10-7 1-9 3-10 10-1-7-3-9-10-10 7-1 9-3 10-10Z"/></svg>';
 function viewSwitch(b,icon,label,description){
@@ -1462,13 +1553,13 @@ function setMonth(v, force) {
   $('#time-label').textContent = 'Участники группы';
   $('#time-diff').textContent = roster.chooseGroup
     ? 'Выбери группу командой /group в чате с ботом и открой приложение заново.'
-    : 'Нажми на звезду, чтобы открыть карточку';
+    : 'Нажми на звезду';
   if (sel >= 0 && !present(people[sel], m)) closeCard();
   renderList();
 }
 // The thumb moves continuously. Only the caption changes at an event boundary.
 const eventTitleButton=$('#current-event'),timelineInput=$('#slider');
-const timeLabel=$('#time-label'),timeDate=$('#event-date'),timeCount=$('#time-count');
+const timeLabel=$('#time-label'),timeDate=$('#event-date');
 $('#play').hidden=true;
 timelineInput.hidden=true;
 function setHistory(v,force=false){
@@ -1506,13 +1597,23 @@ function configureTimeline(events){
     shownHistory=historyTime;setHistory(historyTime,true);
   }else{
     timelineInput.setAttribute('aria-describedby','time-diff');
-    timeCount.before(timeLabel);
+    eventTitleButton.before(timeLabel);
     shownM=viewM;setMonth(viewM,true);
   }
 }
 eventTitleButton.onclick=()=>openMeeting(MEETINGS[eventIndex].id,eventTitleButton);
 const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 6.5v11l9-5.5z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12"/></svg>';
 $('#play').innerHTML=PLAY;
+function updateSkyMotion(){
+  const b=$('#sky-motion');
+  b.innerHTML=skyPaused?PLAY:PAUSE;
+  b.title=skyPaused?'Возобновить вращение':'Приостановить вращение';
+  b.setAttribute('aria-label',b.title);
+  b.hidden=still;
+  if(still||skyPaused)cam.vyaw=cam.vpitch=0;
+}
+updateSkyMotion();
+$('#sky-motion').onclick=()=>{skyPaused=!skyPaused;updateSkyMotion()};
 function stopPlay(){
   cancelAnimationFrame(playHandle);
   playing=false;
@@ -1593,6 +1694,11 @@ function closeCard(restore=true) {
   sel=hover=-1;linkedPeople=[];
   document.body.removeAttribute('data-card');
   card.hidden=true;card.replaceChildren();
+  if(searchBeforeSelf){
+    $('#find').value=query=searchBeforeSelf;
+    searchBeforeSelf='';
+    setFilter();
+  }
   $('#people [aria-current]')?.removeAttribute('aria-current');
   if(was&&restore){
     const from=lastFocus?.isConnected&&lastFocus!==document.body?lastFocus:null;
@@ -2021,7 +2127,7 @@ function closeEntry(focus=true,skipSave=false){
   entryPane.hidden=true;
   entryPane.replaceChildren();
   $('#me-stage').hidden=pane.hidden=false;
-  $('#settings-open').hidden=document.body.dataset.page!=='me';
+  $('#settings-open').hidden=false;
   pane.scrollTop=offset;
   if(pendingProfileTabs){
     applyProfileTabs(pendingProfileTabs);
@@ -2611,6 +2717,7 @@ function renderSettings() {
   const sw = (label, key) => { const b = h('button', { class: 'sw', type: 'button', role: 'switch', 'aria-checked': String(!!settings[key]), 'aria-label': label, onclick: () => { settings[key]=!settings[key];b.setAttribute('aria-checked',String(settings[key]));
     if(key==='still'){
       still=motionPref.matches||settings.still;
+      updateSkyMotion();
       if(still){shoot=null;stopPlay()}
       document.body.toggleAttribute('data-still',still);
     }
@@ -2665,7 +2772,7 @@ function renderSettings() {
 renderSettings();
 document.body.toggleAttribute('data-still',still);
 /* Single choice controls share one keyboard and touch interaction.
-   The original selects supply the values for the filters and settings. */
+   Keep the privacy setting in sync with its native select. */
 function enhanceChoices() {
   let opened=null;
   function close(restore=true) {
@@ -2684,23 +2791,12 @@ function enhanceChoices() {
     const edge=left+w-24, bottom=top+h-20;
     const nav=document.querySelector('nav').getBoundingClientRect();
     const floor=nav.top>r.bottom && nav.top<bottom?nav.top-8:bottom;
-    const width=Math.min(w-24,Math.max(trigger.id==='v-card-toggle'?224:222,r.width));
+    const width=Math.min(w-24,Math.max(224,r.width));
     popup.style.width=width+'px';
     popup.style.left=clamp(r.right-width,left,edge-width)+'px';
     const below=floor-r.bottom-6,above=r.top-6-top;
-    const interests=trigger.id==='topic-toggle';
-    const up=!interests && popup.scrollHeight+2>below && above>below;
-    let available=up?above:below;
-    if(interests){
-      const time=$('#time').getBoundingClientRect();
-      let space=time.height?Math.min(available,time.top-r.bottom-16):available;
-      if(space<195)space=available;
-      // Preserve whole rows and keep the time controls visible when possible.
-      const fit=Math.floor((space-19)/popup.children.length);
-      const row=fit>=37?Math.min(44,fit):44;
-      popup.style.setProperty('--item',row+'px');
-      available=space>63?Math.floor((space-19)/row)*row+19:space;
-    }
+    const up=popup.scrollHeight+2>below && above>below;
+    const available=up?above:below;
     popup.style.maxHeight=Math.min(528,Math.max(1,available))+'px';
     const y=up?r.top-6-popup.offsetHeight:r.bottom+6;
     popup.style.top=clamp(y,top,bottom-popup.offsetHeight)+'px';
@@ -2734,7 +2830,6 @@ function enhanceChoices() {
     popup.append(...options);
     const sync=()=>{
       value.textContent=select.selectedOptions[0]?.textContent || '';
-      trigger.classList.toggle('chosen',key==='topic' && !!select.value);
       options.forEach((b,i)=>b.setAttribute('aria-selected',String(i===select.selectedIndex)));
     };
     sync();
@@ -2750,8 +2845,6 @@ function enhanceChoices() {
     const open=()=>{
       close(false);
       typed='';dismissToast();
-      if(key==='topic' && playing)stopPlay();
-      if(key==='topic' && !$('#card').hidden)closeCard();
       trigger.focus({preventScroll:true});
       opened={popup,trigger};
       trigger.setAttribute('aria-expanded','true');
@@ -2780,7 +2873,7 @@ function enhanceChoices() {
       timer=setTimeout(()=>typed='',650);
     };
   }
-  bind($('#topic'));bind($('#v-card'));
+  bind($('#v-card'));
   const outside=e=>opened&&!opened.popup.contains(e.target)&&!opened.trigger.contains(e.target);
   document.addEventListener('pointerdown',e=>{
     if(!outside(e))return;
@@ -2818,7 +2911,7 @@ themeButtons.forEach((btn,i)=>{
 syncThemeFocus();
 
 // Fade only an edge which currently has more content beyond it.
-const scrollAreas='.scroll:not(#pane-entry),#hist-scroll,#card,.log,#people,#chat-empty';
+const scrollAreas='.scroll:not(#pane-entry),#hist-scroll,.log,#people,#chat-empty';
 function scrollEdges(node){
   if(!node.matches?.(scrollAreas)||!node.clientHeight)return;
   node.toggleAttribute('data-above',node.scrollTop>1);
@@ -2842,9 +2935,9 @@ go('news');
 document.addEventListener('keydown',e=>{
   if(e.defaultPrevented || e.key!=='Escape' || !$('#card').hidden) return;
   if(entry)closeEntry();
-  else if(!$('#me').hidden&&!$('#pane-set').hidden)showSettings(false);
-  else if(!$('#me').hidden&&!$('#pane-archive').hidden)showArchive(false);
-  else if(!$('#me').hidden&&!$('#pane-admin').hidden)showAdmin(false);
+  else if(!$('#settings').hidden&&!$('#pane-set').hidden)$('#settings-back').click();
+  else if(!$('#settings').hidden&&!$('#pane-archive').hidden)showArchive(false);
+  else if(!$('#pane-admin').hidden&&!$('dialog[open]'))$('#admin-back').click();
   else if(onHist()&&!$('#meet-detail').hidden)showMeetList(true);
   else if(!$('#news').hidden&&!$('#news-detail').hidden)showNewsList(true);
 });
@@ -2858,39 +2951,56 @@ document.addEventListener('keydown',e=>{
    getFolderStatus() returns {connected:boolean} for the current group.
    uploadFolder(files) accepts File[] with webkitRelativePath and resolves
    when the folder is attached. The UI then rechecks the server status.
+   Optional uploadExampleFolder() connects sample materials for this group.
+   It must never start processing a recording or bypass the server check.
    Optional deleteMeeting(meetingId) requires canDelete and meetingId on the result.
    Recheck group and record permissions on the server and resolve with {deleted:true}
    only after successful removal. saveTabs(keys) persists profile keys.
    The host provides roster.profileTabs to group members on the next launch. */
-function showAdmin(show,focus=true){
-  const button=$('#admin-open'), pane=$('#pane-admin');
-  if(show && button.hidden)return;
-  if(show)closePasswordForm();
-  pane.hidden=!show;
-  $('#theme-toggle').hidden=show;
-  $('#pane-set').hidden=show;
-  button.setAttribute('aria-expanded',String(show));
-  if(show)pane.scrollTop=0;
-  if(focus)(show?$('#admin-back'):button).focus({preventScroll:true});
-}
 function setupAdmin(){
   const provider=globalThis.neboAdmin ?? localPreview?.service;
   if(typeof provider?.upload!=='function'||typeof provider.saveTabs!=='function')return;
   mountAdmin($('#admin-app'),provider,profileTabs,applyProfileTabs);
-  const checkAtLaunch=!localPreview && typeof provider.getFolderStatus==='function';
-  $('#admin-open').hidden=checkAtLaunch;
-  $('#admin-open').onclick=()=>{
-    showAdmin(true);
-    if(localPreview)requireGroupFolder(provider,()=>$('#adm-tab-0').focus());
+  const check=typeof provider.getFolderStatus==='function';
+  const open=$('#admin-open');
+  function enter(push=false){
+    open.hidden=false;
+    if(push && location.hash!=='#admin')history.pushState(null,'','#admin');
+    go('admin');
+    $('#admin-app [role=tab][aria-selected=true]').focus({preventScroll:true});
+  }
+  function visit(){
+    if(check)requireGroupFolder(provider,()=>enter(true));
+    else enter();
+  }
+  open.onclick=()=>{
+    if(location.hash!=='#admin')history.pushState(null,'','#admin');
+    visit();
   };
-  $('#admin-back').onclick=()=>showAdmin(false);
-  // The host supplies this group-scoped service to authenticated admins only.
-  // Local profiles enter the admin preview manually, so the member UI stays usable.
-  if(checkAtLaunch){
+  $('#admin-back').onclick=()=>{
+    if(location.hash==='#admin')history.replaceState(null,'',location.pathname+location.search);
+    go('me');
+  };
+  window.addEventListener('hashchange',()=>{
+    const setup=$('.adm-setup');
+    if(setup){
+      if(!localPreview||location.hash==='#admin')return;
+      // Back abandons the local preview. A live group still needs confirmation.
+      setup.close();
+      setup.remove();
+      go('settings');
+      open.focus({preventScroll:true});
+    }else if(location.hash==='#admin')visit();
+    else if(!$('#pane-admin').hidden)go('settings');
+  });
+  // An authenticated host checks its group's folder on launch. A local demo
+  // waits until the admin page is requested so the member UI stays accessible.
+  open.hidden=check&&!localPreview;
+  if(location.hash==='#admin')visit();
+  else if(check&&!localPreview){
     requireGroupFolder(provider,uploaded=>{
-      $('#admin-open').hidden=false;
-      if(!uploaded)return;
-      go('me');showSettings(true,false);showAdmin(true,false);$('#adm-tab-0').focus();
+      open.hidden=false;
+      if(uploaded)enter(true);
     });
   }
 }
@@ -2899,15 +3009,27 @@ function setupAdmin(){
 // The server checks group membership and admin rights on both calls. Only an
 // explicit connected:false permits a new upload. Never infer absence on error.
 function requireGroupFolder(service,onConnected){
+  if(document.querySelector('.adm-setup'))return;
+  const previousTitle=document.title;
   const dialog=h('dialog',{class:'adm adm-setup','aria-labelledby':'folder-title',
     'aria-describedby':'folder-copy',oncancel:e=>e.preventDefault(),
     onkeydown:e=>{if(e.key==='Escape')e.stopPropagation()}});
   const art=h('div',{class:'adm-folder','aria-hidden':'true',innerHTML:`
     <svg viewBox="0 0 320 224" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <defs>
+        <linearGradient id="adm-orbit-depth" x1="0" x2="0" y1="0" y2="1">
+          <stop stop-color="currentColor" stop-opacity=".42"/>
+          <stop offset="1" stop-color="currentColor" stop-opacity=".7"/>
+        </linearGradient>
+        <ellipse id="adm-folder-orbit" cx="160" cy="112" rx="145" ry="43"
+          transform="rotate(-19 160 112)" stroke="url(#adm-orbit-depth)"/>
+        <path id="adm-folder-face" d="M112 103H210Q217 103 215 111L207 149Q206 156 198 156H121Q113 156 112 149L105 111Q104 103 112 103Z"/>
+        <clipPath id="adm-face-clip"><use href="#adm-folder-face"/></clipPath>
+      </defs>
       <g stroke-width="1">
         <circle cx="160" cy="112" r="95" opacity=".23"/>
         <circle cx="160" cy="112" r="79" opacity=".35" stroke-dasharray="1 6"/>
-        <path d="M15 112a145 43 0 0 1 290 0" transform="rotate(-19 160 112)" opacity=".42"/>
+        <use href="#adm-folder-orbit"/>
       </g>
       <g fill="currentColor" stroke="none">
         <circle cx="108" cy="32.5" r="3.2" class="adm-star"/><circle cx="246" cy="152" r="2.4"/>
@@ -2919,35 +3041,46 @@ function requireGroupFolder(service,onConnected){
         <path fill="var(--plate)" d="M114 144L106 79Q105 70 115 70H139Q143 70 147 74L155 82H198Q207 82 207 91V148Z"/>
         <path fill="var(--plate)" d="M124 108L121 94Q120 89 125 88L186 72Q191 71 192 76L200 107Z"/>
         <path fill="var(--plate)" d="M119 110V98Q119 93 124 93H194Q199 93 199 98V110Z"/>
-        <path fill="var(--plate)" d="M112 103H210Q217 103 215 111L207 149Q206 156 198 156H121Q113 156 112 149L105 111Q104 103 112 103Z"/>
-        <path fill="currentColor" opacity=".15" stroke="none" d="M112 103H210Q217 103 215 111L207 149Q206 156 198 156H121Q113 156 112 149L105 111Q104 103 112 103Z"/>
+        <use href="#adm-folder-face" fill="var(--plate)"/>
+        <use href="#adm-folder-face" fill="currentColor" opacity=".15" stroke="none"/>
         <path stroke="none" fill="currentColor" d="M160 114Q162 127 174 129Q162 131 160 144Q158 131 146 129Q158 127 160 114"/>
       </g>
+      <use href="#adm-folder-orbit" clip-path="url(#adm-face-clip)"/>
       <g transform="rotate(-19 160 112)">
-        <path d="M15 112a145 43 0 0 0 290 0" opacity=".7"/>
         <circle cx="268" cy="140.7" r="4" fill="currentColor" class="adm-star"/>
       </g>
     </svg>`});
   const title=h('h2',{id:'folder-title',class:'adm-title',tabindex:'-1',autofocus:true},'Материалы группы');
   const copy=h('p',{id:'folder-copy',class:'adm-caption'},
     'Собери в одну папку записи встреч, заметки и общие документы');
-  const file=h('input',{type:'file',hidden:true,webkitdirectory:true,multiple:true,'aria-label':'Папка с материалами группы'});
+  const file=service.demoFolder ? null : h('input',{type:'file',hidden:true,webkitdirectory:true,multiple:true,'aria-label':'Папка с материалами группы'});
   const status=h('p',{role:'status',class:'adm-notice'});
   const button=h('button',{type:'button',class:'adm-action'},'Загрузить папку');
-  dialog.append(h('div',{class:'adm-folder-body'},art,title,copy,file,button,status));
+  const example=typeof service.uploadExampleFolder==='function'
+    ? h('button',{type:'button',class:'adm-link',onclick:()=>upload(null,true)},'Попробовать на примере')
+    : null;
+  dialog.append(h('div',{class:'adm-folder-body'},art,title,copy,file,button,example,status));
   document.body.append(dialog);
   let needsSetup=false;
   function show(message='',retry=false){
+    if(!dialog.isConnected)return;
     status.textContent=message;
     button.disabled=false;
+    if(example){
+      example.hidden=retry;
+      example.disabled=false;
+      example.textContent='Попробовать на примере';
+    }
     button.textContent=retry?'Проверить еще раз':'Загрузить папку';
-    button.onclick=retry?()=>check():()=>file.click();
-    if(!dialog.open)dialog.showModal();
-    else button.focus();
+    button.onclick=retry?()=>check():file?()=>file.click():()=>upload();
+    if(!dialog.open){
+      document.title='Материалы группы — Панель администратора';
+      dialog.showModal();
+    }else button.focus();
   }
   async function check(afterUpload=false){
     button.disabled=true;
-    button.textContent='Проверяем папку…';
+    if(!afterUpload)button.textContent='Проверяем папку…';
     status.textContent='';
     let result,timeout;
     try{
@@ -2956,39 +3089,50 @@ function requireGroupFolder(service,onConnected){
         new Promise(resolve=>{timeout=setTimeout(resolve,12000)})
       ]);
     }catch{}finally{clearTimeout(timeout)}
+    if(!dialog.isConnected)return;
     if(typeof result?.connected!=='boolean'){
       show('Не удалось проверить папку. Проверь соединение и попробуй снова',true);
       return;
     }
     if(result.connected){
-      if(dialog.open)dialog.close();
+      if(dialog.open){
+        dialog.close();
+        document.title=previousTitle;
+      }
       dialog.remove();
       onConnected(needsSetup);
       return;
     }
     needsSetup=true;
-    if(typeof service.uploadFolder!=='function'||!('webkitdirectory' in file)){
+    if(typeof service.uploadFolder!=='function'||(file&&!('webkitdirectory' in file))){
       show('Выбор папки недоступен. Открой приложение на компьютере и попробуй снова',true);
       return;
     }
     show(afterUpload?'Папка не подключена. Проверь содержимое и выбери ее еще раз':'');
   }
-  file.onchange=async()=>{
+  if(file)file.onchange=()=>{
     const files=Array.from(file.files);
     file.value='';
     if(!files.length||!files.some(f=>f.size>0)){
       show('В папке нет данных. Выбери папку с файлами');
       return;
     }
+    upload(files);
+  };
+  async function upload(files,useExample=false){
     button.disabled=true;
-    button.textContent=service.example?'Проверяем папку…':'Загружаем папку…';
+    if(example)example.disabled=true;
+    (useExample?example:button).textContent='Загружаем…';
     status.textContent='';
-    try{await service.uploadFolder(files)}catch{
+    try{
+      if(useExample)await service.uploadExampleFolder();
+      else await service.uploadFolder(files);
+    }catch{
       show('Не удалось подтвердить загрузку. Проверь, подключена ли папка',true);
       return;
     }
-    await check(true);
-  };
+    if(dialog.isConnected)await check(true);
+  }
   check();
 }
 
@@ -3373,20 +3517,25 @@ function createAdminPreview(defaultTabs,mentor={labels:['Наставник'],ge
   }
   // Let fast local operations paint their completion. Exclude display time from measurements.
   const showCompletion=()=>new Promise(resolve=>setTimeout(resolve,550));
-  // One imaginary group per preview tab. Never persist names, paths or files.
+  // Local demo only. Persist a connection flag, never names, paths or files.
   const folderKey='nebo.admin.preview.folder.v1';
   let attached=false;
+  async function connectDemoFolder(){
+    await showCompletion();
+    attached=true;
+    try{localStorage.setItem(folderKey,'ready')}catch{
+      try{sessionStorage.setItem(folderKey,'ready')}catch{}
+    }
+  }
   const previewService={
     mentor,
+    demoFolder:true,
     async getFolderStatus(){
-      try{attached=attached||sessionStorage.getItem(folderKey)==='ready'}catch{}
+      try{attached=attached||localStorage.getItem(folderKey)==='ready'||sessionStorage.getItem(folderKey)==='ready'}catch{}
       return {connected:attached};
     },
-    async uploadFolder(){
-      await showCompletion();
-      attached=true;
-      try{sessionStorage.setItem(folderKey,'ready')}catch{}
-    },
+    uploadFolder:connectDemoFolder,
+    uploadExampleFolder:connectDemoFolder,
     example,accept:'.mp3,.m4a,.wav,.ogg,.flac,.aac,.opus,.txt,.md,audio/*',
     async upload(file,{progress,signal}){
       if(file===example)return sample({progress,signal});
