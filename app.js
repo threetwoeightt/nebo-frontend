@@ -30,8 +30,10 @@ const topicsFromText = t => { t = folded(t); return INTERESTS.filter(n => KEYS[n
 
 let h0 = 0;
 const HUES = ['#8fe0ff', '#a9b8ff', '#c3a2ff', '#7f9bff', '#dff4ff', '#b48cff'];
-// Use the offline preview only in a local copy with no connected group.
-const localPreview = (location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname))
+// Keep the simulated group isolated from connected installations.
+const pagesDemo = location.origin==='https://threetwoeightt.github.io'
+  && location.pathname.startsWith('/nebo-frontend/');
+const localPreview = (pagesDemo||location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname))
   && !globalThis.neboRoster && !globalThis.neboAdmin && !globalThis.neboAsk && !globalThis.neboNews
   ? createAdminPreview() : null;
 const roster = globalThis.neboRoster ?? { viewer: {}, members: [] };
