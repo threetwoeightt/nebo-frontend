@@ -309,19 +309,49 @@ for (const palette of Object.values(THEMES)){
 const THEME_NAMES = { violet: 'Основное', cosmos: 'Темное', dawn: 'Светлое' };
 if(!Object.hasOwn(THEMES,settings.theme))settings.theme=DEFAULT_THEME;
 let TH = THEMES[settings.theme];
-$('#theme-toggle').onclick=()=>{
-  const next=TH.dark?'dawn':settings.lastDark==='violet'?'violet':DEFAULT_THEME;
-  const i=Object.keys(THEMES).indexOf(next);
-  themeButtons[i].click();
-};
+const themePicker=$('#theme-picker');
+const nativePicker=typeof themePicker.showPopover==='function';
+function closeThemePicker(){
+  if(nativePicker)themePicker.hidePopover();
+  else{
+    themePicker.hidden=true;
+    $('#theme-toggle').setAttribute('aria-expanded','false');
+  }
+}
+if(!nativePicker){
+  closeThemePicker();
+  $('#theme-toggle').onclick=()=>{
+    themePicker.hidden=!themePicker.hidden;
+    $('#theme-toggle').setAttribute('aria-expanded',String(!themePicker.hidden));
+  };
+  document.addEventListener('click',e=>{
+    if(!themePicker.hidden&&!e.target.closest('#theme-picker,#theme-toggle'))closeThemePicker();
+  });
+}
+Object.entries(THEME_NAMES).forEach(([key,label],i)=>{
+  const swatch=h('i',{'aria-hidden':'true',style:'background:'+THEMES[key].sw});
+  themePicker.append(h('button',{type:'button','data-theme':key,onclick:()=>{
+    themeButtons[i].click();
+    closeThemePicker();
+    $('#theme-toggle').focus({preventScroll:true});
+  }},swatch,label));
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&(nativePicker?themePicker.matches(':popover-open'):!themePicker.hidden)){
+    e.stopPropagation();
+    closeThemePicker();
+    $('#theme-toggle').focus({preventScroll:true});
+  }
+},true);
 const ra = (c, a) => rgba(c, Math.min(1, a * TH.k));
 function applyTheme(name) {
   if (!Object.hasOwn(THEMES,name)) name = DEFAULT_THEME;
   TH = THEMES[name]; document.body.dataset.theme = name; settings.theme = name;
   if (TH.dark) settings.lastDark = name;
   const quick=$('#theme-toggle');
-  quick.title=TH.dark?'Включить светлую тему':'Вернуть темную тему';
+  quick.title='Выбрать тему. Сейчас '+THEME_NAMES[name].toLowerCase()+' оформление';
   quick.setAttribute('aria-label',quick.title);
+  for(const item of themePicker.children)item.setAttribute('aria-pressed',String(item.dataset.theme===name));
   const root = document.documentElement.style; TH.hues.forEach((c, i) => root.setProperty('--h' + i, c)); root.setProperty('--hm', TH.meColor);
   sprites.clear(); people.forEach(p => { p.color = p.me ? TH.meColor : TH.hues[p.hi % TH.hues.length] });
   if (W) paintBack();
@@ -839,7 +869,18 @@ applyTheme(settings.theme); resize(); requestAnimationFrame(frame);
 
 /* The same projected position drives both the star and its tab.
    Use a shared phase so that the four targets never overtake each other. */
-const ME_SECTIONS=[['about','О себе'],['goals','Цели'],['habits','Привычки'],['homework','Задания'],['notes','Заметки']];
+// Use the offline preview only in a local copy with no connected group.
+const localPreview = (location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname))
+  && !globalThis.neboRoster && !globalThis.neboAdmin && !globalThis.neboAsk && !globalThis.neboNews
+  ? createAdminPreview() : null;
+const profileTabs=localPreview?.tabs ?? roster.profileTabs;
+const HOMEWORK_TITLE='Домашние задания';
+const PROFILE_SECTIONS=[['about','О себе'],['goals','Цели'],['habits','Привычки'],['homework','Задания'],['notes','Заметки']];
+// The host can limit visible profile tabs for this group. Always keep the profile itself.
+function profileSections(keys){
+  return PROFILE_SECTIONS.filter(([key])=>key==='about'||!Array.isArray(keys)||keys.includes(key));
+}
+const ME_SECTIONS=profileSections(profileTabs);
 const profileStage=$('#me-stage');
 let profileLayout=null,orbitPaths=[],mePlanets=[],orbitPhase=0;
 let pointerNear=false,pressed=false,holdUntil=0;
@@ -974,7 +1015,7 @@ function go(id, keepCard) {
   if(entry&&!closeEntry(false))return;
   dismissToast();
   if (playing) stopPlay();
-  if (id!=='me' && (!$('#pane-set').hidden||!$('#pane-archive').hidden))showSettings(false,false);
+  if (id!=='me' && $('#me-stage').hidden)showSettings(false,false);
   $('#settings-open').hidden=id!=='me'||$('#me-stage').hidden;
   if(id!=='me'){pointerNear=false;pressed=false}
   document.body.dataset.page = id;
@@ -1018,15 +1059,35 @@ const setGroup=tabs('group-tabs',[['sky','Небо'],['hist','История']],
   if(grp==='hist')showMeetList();
 });
 const setNews=tabs('news-tabs',[['events','Мероприятия'],['other','Объявления']],'pane-',()=>showNewsList());
-const pickMe=tabs('me-tabs',ME_SECTIONS,'pane-',k=>{meTab=k});
-$('#me-tabs [data-k=homework]').setAttribute('aria-label','Домашние задания');
+function makeProfileTabs(){
+  const pick=tabs('me-tabs',ME_SECTIONS,'pane-',k=>{meTab=k});
+  $('#me-tabs [data-k=homework]')?.setAttribute('aria-label',HOMEWORK_TITLE);
+  $('#me-tabs').toggleAttribute('data-subset',ME_SECTIONS.length<PROFILE_SECTIONS.length);
+  return pick;
+}
+let pickMe=makeProfileTabs(), pendingProfileTabs=null;
+function applyProfileTabs(keys){
+  // The participant may have left settings while the server was confirming the change.
+  if(entry){pendingProfileTabs=keys;return}
+  const behindSettings=$('#me-stage').hidden;
+  const focusTab=$('#me-tabs').contains(document.activeElement);
+  for(const [key] of PROFILE_SECTIONS)$('#pane-'+key).hidden=true;
+  ME_SECTIONS.splice(0,ME_SECTIONS.length,...profileSections(keys));
+  $('#me-tabs').replaceChildren();
+  pickMe=makeProfileTabs();
+  if(!ME_SECTIONS.some(([key])=>key===meTab))meTab='about';
+  pickMe(meTab,focusTab);
+  $('#pane-'+meTab).hidden=behindSettings;
+  profileLayout=null;
+}
 function setMe(k,focus=false){
   if(entry&&!closeEntry(false))return;
-  if(!$('#pane-set').hidden||!$('#pane-archive').hidden)showSettings(false,false);
+  if($('#me-stage').hidden)showSettings(false,false);
   pickMe(k,focus);
 }
 function showSettings(show,focus=true){
   dismissToast();
+  if(!$('#pane-admin').hidden)showAdmin(false,false);
   if(!show)closePasswordForm();
   const btn=$('#settings-open');
   $('#pane-set').hidden=!show;
@@ -1962,6 +2023,14 @@ function closeEntry(focus=true,skipSave=false){
   $('#me-stage').hidden=pane.hidden=false;
   $('#settings-open').hidden=document.body.dataset.page!=='me';
   pane.scrollTop=offset;
+  if(pendingProfileTabs){
+    applyProfileTabs(pendingProfileTabs);
+    pendingProfileTabs=null;
+    if(meTab!==kind){
+      if(focus)$('#me-tabs [aria-selected=true]').focus({preventScroll:true});
+      return true;
+    }
+  }
   if(focus){
     const row=[...pane.querySelectorAll('.record-row')].find(x=>x.dataset.item===String(item?.id));
     const target=row||pane.querySelector('.add-record, #add-goal')||pane;
@@ -2775,6 +2844,597 @@ document.addEventListener('keydown',e=>{
   if(entry)closeEntry();
   else if(!$('#me').hidden&&!$('#pane-set').hidden)showSettings(false);
   else if(!$('#me').hidden&&!$('#pane-archive').hidden)showArchive(false);
+  else if(!$('#me').hidden&&!$('#pane-admin').hidden)showAdmin(false);
   else if(onHist()&&!$('#meet-detail').hidden)showMeetList(true);
   else if(!$('#news').hidden&&!$('#news-detail').hidden)showNewsList(true);
 });
+
+/* Admin actions require an authenticated group-scoped provider supplied by the host.
+   The server must authorize every upload and change. The offline preview has no server access.
+   upload(file,{signal,progress}) reports {stage,loaded,total} for upload (bytes)
+   and processing (aggregate work). Per-operation events without an aggregate use
+   one continuous timer. Return individual operations in steps:[{stage,seconds}]
+   alongside status, fragments, duration, utterances and mentorLines when known.
+   getFolderStatus() returns {connected:boolean} for the current group.
+   uploadFolder(files) accepts File[] with webkitRelativePath and resolves
+   when the folder is attached. The UI then rechecks the server status.
+   Optional deleteMeeting(meetingId) requires canDelete and meetingId on the result.
+   Recheck group and record permissions on the server and resolve with {deleted:true}
+   only after successful removal. saveTabs(keys) persists profile keys.
+   The host provides roster.profileTabs to group members on the next launch. */
+function showAdmin(show,focus=true){
+  const button=$('#admin-open'), pane=$('#pane-admin');
+  if(show && button.hidden)return;
+  if(show)closePasswordForm();
+  pane.hidden=!show;
+  $('#theme-toggle').hidden=show;
+  $('#pane-set').hidden=show;
+  button.setAttribute('aria-expanded',String(show));
+  if(show)pane.scrollTop=0;
+  if(focus)(show?$('#admin-back'):button).focus({preventScroll:true});
+}
+function setupAdmin(){
+  const provider=globalThis.neboAdmin ?? localPreview?.service;
+  if(typeof provider?.upload!=='function'||typeof provider.saveTabs!=='function')return;
+  mountAdmin($('#admin-app'),provider,profileTabs,applyProfileTabs);
+  const checkAtLaunch=!localPreview && typeof provider.getFolderStatus==='function';
+  $('#admin-open').hidden=checkAtLaunch;
+  $('#admin-open').onclick=()=>{
+    showAdmin(true);
+    if(localPreview)requireGroupFolder(provider,()=>$('#adm-tab-0').focus());
+  };
+  $('#admin-back').onclick=()=>showAdmin(false);
+  // The host supplies this group-scoped service to authenticated admins only.
+  // Local profiles enter the admin preview manually, so the member UI stays usable.
+  if(checkAtLaunch){
+    requireGroupFolder(provider,uploaded=>{
+      $('#admin-open').hidden=false;
+      if(!uploaded)return;
+      go('me');showSettings(true,false);showAdmin(true,false);$('#adm-tab-0').focus();
+    });
+  }
+}
+
+/* Shared administration UI */
+// The server checks group membership and admin rights on both calls. Only an
+// explicit connected:false permits a new upload. Never infer absence on error.
+function requireGroupFolder(service,onConnected){
+  const dialog=h('dialog',{class:'adm adm-setup','aria-labelledby':'folder-title',
+    'aria-describedby':'folder-copy',oncancel:e=>e.preventDefault(),
+    onkeydown:e=>{if(e.key==='Escape')e.stopPropagation()}});
+  const art=h('div',{class:'adm-folder','aria-hidden':'true',innerHTML:`
+    <svg viewBox="0 0 320 224" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <g stroke-width="1">
+        <circle cx="160" cy="112" r="95" opacity=".23"/>
+        <circle cx="160" cy="112" r="79" opacity=".35" stroke-dasharray="1 6"/>
+        <path d="M15 112a145 43 0 0 1 290 0" transform="rotate(-19 160 112)" opacity=".42"/>
+      </g>
+      <g fill="currentColor" stroke="none">
+        <circle cx="108" cy="32.5" r="3.2" class="adm-star"/><circle cx="246" cy="152" r="2.4"/>
+        <circle cx="56" cy="80" r="1.7"/><circle cx="212" cy="14" r="1.4"/>
+        <circle cx="286" cy="117" r="1.5"/><circle cx="112" cy="206" r="1.4"/>
+        <path d="M239 34Q240 45 250 46Q240 47 239 58Q238 47 228 46Q238 45 239 34M63 164Q64 172 72 173Q64 174 63 182Q62 174 54 173Q62 172 63 164"/>
+      </g>
+      <g stroke-width="1.8">
+        <path fill="var(--plate)" d="M114 144L106 79Q105 70 115 70H139Q143 70 147 74L155 82H198Q207 82 207 91V148Z"/>
+        <path fill="var(--plate)" d="M124 108L121 94Q120 89 125 88L186 72Q191 71 192 76L200 107Z"/>
+        <path fill="var(--plate)" d="M119 110V98Q119 93 124 93H194Q199 93 199 98V110Z"/>
+        <path fill="var(--plate)" d="M112 103H210Q217 103 215 111L207 149Q206 156 198 156H121Q113 156 112 149L105 111Q104 103 112 103Z"/>
+        <path fill="currentColor" opacity=".15" stroke="none" d="M112 103H210Q217 103 215 111L207 149Q206 156 198 156H121Q113 156 112 149L105 111Q104 103 112 103Z"/>
+        <path stroke="none" fill="currentColor" d="M160 114Q162 127 174 129Q162 131 160 144Q158 131 146 129Q158 127 160 114"/>
+      </g>
+      <g transform="rotate(-19 160 112)">
+        <path d="M15 112a145 43 0 0 0 290 0" opacity=".7"/>
+        <circle cx="268" cy="140.7" r="4" fill="currentColor" class="adm-star"/>
+      </g>
+    </svg>`});
+  const title=h('h2',{id:'folder-title',class:'adm-title',tabindex:'-1',autofocus:true},'Материалы группы');
+  const copy=h('p',{id:'folder-copy',class:'adm-caption'},
+    'Собери в одну папку записи встреч, заметки и общие документы');
+  const file=h('input',{type:'file',hidden:true,webkitdirectory:true,multiple:true,'aria-label':'Папка с материалами группы'});
+  const status=h('p',{role:'status',class:'adm-notice'});
+  const button=h('button',{type:'button',class:'adm-action'},'Загрузить папку');
+  dialog.append(h('div',{class:'adm-folder-body'},art,title,copy,file,button,status));
+  document.body.append(dialog);
+  let needsSetup=false;
+  function show(message='',retry=false){
+    status.textContent=message;
+    button.disabled=false;
+    button.textContent=retry?'Проверить еще раз':'Загрузить папку';
+    button.onclick=retry?()=>check():()=>file.click();
+    if(!dialog.open)dialog.showModal();
+    else button.focus();
+  }
+  async function check(afterUpload=false){
+    button.disabled=true;
+    button.textContent='Проверяем папку…';
+    status.textContent='';
+    let result,timeout;
+    try{
+      result=await Promise.race([
+        service.getFolderStatus(),
+        new Promise(resolve=>{timeout=setTimeout(resolve,12000)})
+      ]);
+    }catch{}finally{clearTimeout(timeout)}
+    if(typeof result?.connected!=='boolean'){
+      show('Не удалось проверить папку. Проверь соединение и попробуй снова',true);
+      return;
+    }
+    if(result.connected){
+      if(dialog.open)dialog.close();
+      dialog.remove();
+      onConnected(needsSetup);
+      return;
+    }
+    needsSetup=true;
+    if(typeof service.uploadFolder!=='function'||!('webkitdirectory' in file)){
+      show('Выбор папки недоступен. Открой приложение на компьютере и попробуй снова',true);
+      return;
+    }
+    show(afterUpload?'Папка не подключена. Проверь содержимое и выбери ее еще раз':'');
+  }
+  file.onchange=async()=>{
+    const files=Array.from(file.files);
+    file.value='';
+    if(!files.length||!files.some(f=>f.size>0)){
+      show('В папке нет данных. Выбери папку с файлами');
+      return;
+    }
+    button.disabled=true;
+    button.textContent=service.example?'Проверяем папку…':'Загружаем папку…';
+    status.textContent='';
+    try{await service.uploadFolder(files)}catch{
+      show('Не удалось подтвердить загрузку. Проверь, подключена ли папка',true);
+      return;
+    }
+    await check(true);
+  };
+  check();
+}
+
+function mountAdmin(root,service,initialTabs,onSaved){
+  const button=(label,cls,onclick)=>h('button',{type:'button',class:cls,onclick},label);
+  const icon=path=>h('span',{'aria-hidden':'true',class:'adm-icon',
+    innerHTML:'<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>'});
+  const time=s=>{
+    if(!Number.isFinite(s)||s<0)return 'Нет замера';
+    if(s<1)return 'Меньше секунды';
+    s=Math.floor(s);
+    return [[Math.floor(s/3600),'ч'],[Math.floor(s/60)%60,'мин'],[s%60,'с']]
+      .filter(([v])=>v).map(([v,u])=>v+' '+u).join(' ');
+  };
+  const isTransfer=stage=>stage==='upload'||stage==='read';
+  const operations={transcribe:'Расшифровка',parse:'Разбор реплик',index:'Добавление в поиск'};
+  const upload=h('div',{class:'adm-upload'}), options=h('div',{class:'adm-options'});
+  const tabs=h('div',{class:'adm-tabs',role:'tablist','aria-label':'Управление'});
+  const file=h('input',{hidden:true,type:'file',accept:service.accept||'audio/*,.txt,.md','aria-label':'Файл встречи'});
+  const announce=h('p',{class:'adm-sr',role:'status','aria-live':'polite'});
+  root.replaceChildren(tabs,upload,options,file,announce);
+  const pages=[upload,options];
+  function select(index,focus){
+    pages.forEach((pane,i)=>{
+      const tab=tabs.children[i],active=i===index;
+      pane.hidden=!active;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
+      if(focus&&active)tab.focus();
+    });
+  }
+  pages.forEach((pane,i)=>{
+    const tab=button(i?'Функции':'Загрузка','',()=>select(i,false));
+    tab.id='adm-tab-'+i;pane.id='adm-page-'+i;
+    tab.setAttribute('role','tab');tab.setAttribute('aria-controls',pane.id);
+    pane.setAttribute('role','tabpanel');pane.setAttribute('aria-labelledby',tab.id);
+    tab.onkeydown=e=>{
+      if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+      e.preventDefault();select(e.key==='Home'?0:e.key==='End'?1:1-i,true);
+    };
+    tabs.append(tab);
+  });
+  select(0,false);
+
+  // Only compute a percentage from measured units of the active stage.
+  const orbit=h('div',{class:'adm-orbit','aria-hidden':'true',innerHTML:
+    '<svg class="adm-circle" viewBox="0 0 200 200"><circle cx="100" cy="100" r="92"/><circle class="adm-arc" cx="100" cy="100" r="92" pathLength="100" stroke-dasharray="0 100"/></svg>'});
+  const arc=orbit.querySelector('.adm-arc');
+  const inside=h('div',{class:'adm-center'}),tip=h('div',{class:'adm-tip'});
+  orbit.append(tip,inside);
+  const action=(label,onclick)=>button(label,'adm-action',onclick);
+  const link=(label,onclick)=>button(label,'adm-link',onclick);
+  const choose=()=>{file.value='';file.click()};
+  const prompt=action('Выбрать файл',choose);
+  const title=h('h2',{class:'adm-title',tabindex:'-1'});
+  const caption=h('p',{class:'adm-caption'});
+  const body=h('div',{class:'adm-body'});
+  upload.append(body);
+  function paint(value){
+    const percent=Math.max(0,Math.min(100,value));
+    arc.setAttribute('stroke-dasharray',percent+' 100');
+    tip.style.transform='rotate('+(percent*3.6)+'deg)';
+  }
+  function focusTitle(){
+    if(!upload.hidden && root.getClientRects().length && !options.contains(document.activeElement)
+      && !tabs.contains(document.activeElement))title.focus({preventScroll:true});
+  }
+  let job=null;
+  function idle(focus=false){
+    body.className='adm-body adm-idle';
+    orbit.removeAttribute('role');orbit.setAttribute('aria-hidden','true');
+    orbit.removeAttribute('aria-valuenow');
+    paint(0);
+    inside.replaceChildren(icon('M2 11v2m4-6v10m4-14v18m4-15v12m4-9v6m4-4v2'));
+    title.textContent='Запись встречи';
+    caption.textContent=service.hint||'Аудио или расшифровка';
+    body.replaceChildren(orbit,title,caption,prompt);
+    if(service.example)body.append(link('Попробовать на примере',()=>run(service.example)));
+    if(focus)prompt.focus();
+  }
+  function fail(message){
+    body.className='adm-body adm-result';
+    title.textContent='Не удалось обработать файл';
+    caption.textContent=message;
+    body.replaceChildren(icon('M12 7v6m0 4h.01M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0'),title,caption,prompt);
+    body.firstChild.classList.add('adm-error');
+    if(service.example)body.append(link('Попробовать на примере',()=>run(service.example)));
+    announce.textContent=message;
+    focusTitle();
+  }
+  const speakerName=service.mentor?.genitive || 'наставника';
+  const messages={
+    type:'Выбери аудиозапись или текстовый файл .txt или .md',
+    size:'Расшифровка должна быть не больше 2 МБ',
+    encoding:'Сохрани текст в кодировке UTF-8 и выбери файл еще раз',
+    empty:'В файле нет данных. Выбери другую запись',
+    speaker:'Не найдены реплики '+speakerName+'. Проверь подпись в тексте. Например, «'+(service.mentor?.labels?.[0]||'Наставник')+': текст реплики»',
+    access:'Проверь, есть ли у тебя доступ к этой группе',
+    network:'Проверь подключение и попробуй еще раз'
+  };
+  function row(name,value){
+    return h('div',{class:'adm-row'},h('span',{},name),h('strong',{},value));
+  }
+  function confirmRemoval(name,meetingId,preview){
+    const dialog=h('dialog',{class:'adm-confirm','aria-labelledby':'adm-confirm-title',
+      'aria-describedby':'adm-confirm-name adm-confirm-note'});
+    const cancel=button('Отмена','',()=>dialog.close());
+    cancel.autofocus=true;
+    const notice=h('p',{class:'adm-notice',role:'alert',hidden:true});
+    const remove=button('Удалить','adm-danger',async()=>{
+      if(remove.disabled)return;
+      cancel.disabled=remove.disabled=true;
+      notice.hidden=true;
+      remove.textContent='Удаляем…';
+      try{
+        if(!preview){
+          const response=await service.deleteMeeting(meetingId);
+          if(response?.deleted!==true)throw new Error('Deletion not confirmed');
+        }
+      }catch{
+        notice.textContent='Не удалось удалить запись. Попробуй еще раз';
+        notice.hidden=false;
+        cancel.disabled=remove.disabled=false;
+        remove.textContent='Удалить';
+        cancel.focus();
+        return;
+      }
+      dialog.close();
+      idle(true);
+      caption.textContent=preview?'Запись удалена из демо':'Запись удалена';
+      announce.textContent=caption.textContent;
+    });
+    dialog.append(h('h2',{id:'adm-confirm-title'},'Удалить запись?'),
+      h('p',{id:'adm-confirm-name',class:'adm-name'},name),
+      h('p',{id:'adm-confirm-note'},preview?'Запись исчезнет из демо. Исходный файл останется на устройстве':
+        'Запись будет удалена из базы встреч группы. Отменить удаление нельзя'),
+      notice,h('div',{class:'adm-confirm-actions'},cancel,remove));
+    dialog.onkeydown=e=>{if(e.key==='Escape')e.stopPropagation()};
+    dialog.oncancel=e=>{if(remove.disabled)e.preventDefault()};
+    dialog.onclose=()=>dialog.remove();
+    upload.append(dialog);
+    dialog.showModal();
+  }
+  function report(source,result){
+    const {status,fragments,steps=[],seconds}=result;
+    if(!['ready','duplicate','local','audio'].includes(status)){
+      fail(messages[result.problem]||messages.network);return;
+    }
+    const local=status==='local',audio=status==='audio',duplicate=status==='duplicate';
+    if(!audio&&!duplicate&&fragments===0){fail(messages.speaker);return}
+    const heading=audio?'Файл прочитан':local?'Текст проверен':duplicate?'Встреча уже в базе':'Запись готова';
+    const verdict=audio?'Аудио осталось на устройстве. В демо можно проверить готовую расшифровку':local?'Проверка на устройстве. Файл остался у тебя':
+      duplicate?'Повторная загрузка не нужна':'Можно задавать вопросы по встрече';
+    title.textContent=heading;caption.textContent=verdict;
+    const mark=icon('M5 12l4 4L19 6');
+    mark.classList.add('adm-success');
+    const info=h('div',{class:'adm-report'});
+    const name=result.title||source.name;
+    const valid=n=>Number.isSafeInteger(n)&&n>=0;
+    const lines=['ОТЧЕТ ПО ЗАПИСИ ВСТРЕЧИ',name];
+    let fileSize;
+    if(result.meetingId)lines.push('Номер записи '+result.meetingId);
+    if(valid(source.size)){
+      fileSize=source.size<10486?'меньше 0,01 МБ':new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(source.size/1048576)+' МБ';
+      lines.push('Размер файла '+fileSize);
+    }
+    const now=new Date();
+    lines.push('Отчет составлен '+now.toLocaleString('ru-RU'),'',heading+'. '+verdict,'','РЕЗУЛЬТАТ');
+    info.append(h('h3',{},'Отчет по записи'),h('p',{class:'adm-name'},name));
+    function fact(label,value){info.append(row(label,value));lines.push(label+' — '+value)}
+    const {duration,utterances,mentorLines}=result;
+    if(audio&&fileSize)info.append(row('Размер файла',fileSize));
+    if(Number.isFinite(duration)&&duration>0)fact('Длительность записи',time(duration));
+    if(valid(mentorLines)){
+      const compared=valid(utterances)&&utterances>=mentorLines;
+      lines.push('Реплики '+speakerName+' — '+mentorLines+(compared?' из '+utterances:''));
+      if(compared&&utterances)lines.push('Доля реплик '+speakerName+' по количеству — '+Math.round(mentorLines/utterances*100)+'%');
+    }
+    if(local)lines.push('В базу ничего не добавлено.');
+    if(audio)lines.push('Расшифровка и добавление в поиск не выполнялись.');
+    const precise=s=>s===0?'0 с':s<0.001?'менее 1 мс':s<1?Math.round(s*1000)+' мс':s%1?Number(s.toFixed(2)).toLocaleString('ru-RU')+' с':time(s);
+    const timed=steps.filter(s=>Number.isFinite(s.seconds)&&s.seconds>=0);
+    const transfer=timed.filter(s=>isTransfer(s.stage));
+    const work=timed.filter(s=>Object.hasOwn(operations,s.stage));
+    const totalTime=items=>items.reduce((sum,item)=>sum+item.seconds,0);
+    if(transfer.length)fact('Время загрузки',precise(totalTime(transfer)));
+    const processing=work.length?totalTime(work):timed.find(s=>s.stage==='processing')?.seconds;
+    if(Number.isFinite(processing))fact('Время обработки',precise(processing));
+    else if(!transfer.length&&Number.isFinite(seconds)&&seconds>=0)
+      fact(audio?'Время загрузки':'Общее время',precise(seconds));
+    if(work.length>1){
+      for(const step of work)lines.push('  '+operations[step.stage]+' — '+precise(step.seconds));
+    }
+    const download=link('Скачать отчет',()=>{
+      const note=service.example?(source===service.example?'Демонстрационный пример':'Локальная проверка'):'';
+      const url=URL.createObjectURL(new Blob(['\ufeff',note?note+'\r\n\r\n':'',lines.join('\r\n').replaceAll('\u00a0',' ')],{type:'text/plain;charset=utf-8'}));
+      const filename=name.replace(/\.[a-z0-9]{1,6}$/i,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').slice(0,68).trim();
+      const a=h('a',{href:url,download:'Отчет '+(filename||'по встрече')+'.txt'});a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),2000);
+    });
+    download.prepend(icon('M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'));
+    body.className='adm-body adm-result';
+    const tools=h('div',{class:'adm-tools'},download);
+    const preview=Boolean(service.example);
+    if(preview||(result.canDelete===true&&result.meetingId!=null&&typeof service.deleteMeeting==='function')){
+      const remove=link('Удалить запись',()=>confirmRemoval(name,result.meetingId,preview));
+      remove.classList.add('adm-remove');
+      remove.prepend(icon('M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7'));
+      tools.append(remove);
+    }
+    body.replaceChildren(mark,title,caption,info,tools,action('Загрузить еще',()=>idle(true)));
+    announce.textContent=heading+'. '+verdict;
+    focusTitle();
+  }
+  async function run(source){
+    if(job)return;
+    const controller=new AbortController();
+    job=controller;
+    const abort=link('Отменить',()=>{
+      if(job!==controller)return;
+      job=null;controller.abort();idle(true);announce.textContent='Загрузка отменена';
+    });
+    body.className='adm-body adm-busy';
+    body.replaceChildren(orbit,title,caption,abort);
+    caption.textContent=source.name;
+    let current='',ticker,started,percent=0;
+    function showElapsed(){
+      const tick=()=>{
+        const total=Math.floor((performance.now()-started)/1000);
+        const parts=[Math.floor(total/60)%60,total%60];
+        if(total>=3600)parts.unshift(Math.floor(total/3600));
+        inside.textContent=parts.map(n=>String(n).padStart(2,'0')).join(':');
+        orbit.setAttribute('aria-valuetext','Прошло '+time(total));
+      };
+      tick();
+      ticker=setInterval(tick,1000);
+    }
+    const progress=({stage,loaded,total})=>{
+      if(job!==controller)return;
+      const transfer=isTransfer(stage);
+      const phase=transfer?'upload':'processing';
+      if(transfer&&current==='processing')return;
+      if(phase!==current){
+        clearInterval(ticker);ticker=null;
+        orbit.removeAttribute('aria-valuetext');
+        current=phase;
+        started=performance.now();
+        percent=0;
+        title.textContent=transfer?'Загрузка файла':'Обработка файла';
+        announce.textContent=title.textContent;
+        orbit.setAttribute('role','progressbar');orbit.setAttribute('aria-label',title.textContent);
+        orbit.removeAttribute('aria-hidden');
+      }
+      abort.hidden=!transfer;
+      if((transfer||stage==='processing')&&Number.isFinite(loaded)&&loaded>=0&&Number.isFinite(total)&&total>0){
+        clearInterval(ticker);ticker=null;
+        orbit.removeAttribute('aria-valuetext');
+        percent=Math.max(percent,Math.min(100,Math.floor(loaded*100/total)));
+        orbit.classList.remove('adm-wait');
+        orbit.setAttribute('aria-valuenow',String(percent));
+        inside.textContent=percent+'%';paint(percent);
+      }else{
+        orbit.removeAttribute('aria-valuenow');
+        orbit.classList.add('adm-wait');paint(26);
+        if(!ticker)showElapsed();
+      }
+    };
+    progress({stage:'upload',loaded:0,total:source.size||1});
+    focusTitle();
+    try{
+      const result=await service.upload(source,{signal:controller.signal,progress});
+      if(job===controller)report(source,result);
+    }catch(error){
+      if(job===controller)fail(messages[error?.code]||messages.network);
+    }finally{
+      clearInterval(ticker);
+      if(job===controller)job=null;
+      if(!job)orbit.classList.remove('adm-wait');
+    }
+  }
+  file.onchange=()=>{if(file.files[0])run(file.files[0])};
+  idle();
+
+  // Keep the draft and the upload independent, even when switching tabs mid-transfer.
+  let saved=profileSections(initialTabs).map(([key])=>key);
+  const draft=new Set(saved), switches=[];
+  const notice=h('p',{class:'adm-notice',role:'status'});
+  const rows=h('div',{class:'adm-switches'});
+  const save=action(service.example?'Сохранить в демо':'Сохранить для группы',async()=>{
+    const keys=PROFILE_SECTIONS.filter(([key])=>draft.has(key)).map(([key])=>key);
+    switches.forEach(btn=>btn.disabled=true);
+    save.disabled=true;notice.textContent='Сохраняем…';
+    try{
+      await service.saveTabs(keys);
+      saved=keys;onSaved(keys);
+      notice.textContent=service.example?'Сохранено в демо':'Сохранено для группы';
+      if(document.activeElement===document.body && options.getClientRects().length)switches[0]?.focus({preventScroll:true});
+    }catch(error){
+      notice.textContent='Не удалось сохранить. Попробуй еще раз';
+    }finally{
+      switches.forEach(btn=>btn.disabled=false);
+      save.disabled=false;
+      update();
+    }
+  });
+  function update(){
+    save.hidden=saved.length===draft.size && saved.every(k=>draft.has(k));
+  }
+  for(const [key,shortName] of PROFILE_SECTIONS){
+    if(key==='about')continue;
+    const label=key==='homework'?HOMEWORK_TITLE:shortName;
+    const sw=button('','sw',()=>{
+      if(draft.has(key))draft.delete(key);else draft.add(key);
+      sw.setAttribute('aria-checked',String(draft.has(key)));
+      notice.textContent='';update();
+    });
+    sw.setAttribute('role','switch');sw.setAttribute('aria-checked',String(draft.has(key)));
+    sw.setAttribute('aria-label',label);
+    switches.push(sw);rows.append(h('label',{class:'adm-switch'},h('span',{},label),sw));
+  }
+  options.append(h('h2',{class:'adm-title'},'Вкладки в разделе «Я»'),rows,save,notice);
+  update();
+}
+
+function createAdminPreview(defaultTabs,mentor={labels:['Наставник'],genitive:'наставника'}){
+  // Offline demo only. A fixture illustrates the future server flow.
+  // User-selected files stay in this document. Only text can be parsed locally.
+  const demoKey='nebo.admin.preview.tabs.v2';
+  const example={name:'Пример встречи.mp3',size:20800000};
+  const rejectFile=code=>{throw {code}};
+  function initial(defaults){
+    try{
+      const keys=JSON.parse(localStorage.getItem(demoKey));
+      if(Array.isArray(keys))return keys;
+    }catch{}
+    return defaults;
+  }
+  async function sample({progress,signal}){
+    const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const steps=[{stage:'upload',seconds:3},{stage:'transcribe',seconds:5},
+      {stage:'parse',seconds:1},{stage:'index',seconds:1}];
+    const uploadSeconds=steps[0].seconds;
+    const processingSeconds=steps.slice(1).reduce((sum,step)=>sum+step.seconds,0);
+    for(const [stage,seconds,total] of [['upload',uploadSeconds,example.size],['processing',processingSeconds,processingSeconds*1000]]){
+      const frames=seconds*25;
+      for(let n=0;n<=frames;n++){
+        signal.throwIfAborted();
+        progress({stage,loaded:Math.floor(n*total/frames),total});
+        await wait(n===frames?100:40);
+      }
+    }
+    return {status:'ready',meetingId:'DEMO-01',seconds:uploadSeconds+processingSeconds,steps,
+      duration:1300,utterances:236,mentorLines:92};
+  }
+  function analyzeTranscript(text){
+    const names=new Set(mentor.labels.map(name=>name.toLowerCase()));
+    const timed=/^\[(\d{1,2}:\d{2}:\d{2})(?:[.,]\d+)?\]\s+(.+?)\s+[—–-]\s+(.+)$/u;
+    const named=/^([^:—]+?)\s*[:—]\s+(.+)$/u;
+    let mentorLines=0;
+    for(const raw of text.split(/\r\n?|\n/)){
+      const line=raw.trim(), match=timed.exec(line)?.slice(1)||named.exec(line);
+      if(!match)continue;
+      const name=match[1].trim().toLowerCase(),body=match[2].trim().toLowerCase();
+      if(names.has(name)&&body&&body!=='[неразборчиво]')mentorLines++;
+    }
+    return {mentorLines};
+  }
+  // Inspect metadata locally, without playing audio or sending the file anywhere.
+  function audioDuration(file){
+    return new Promise(resolve=>{
+      const audio=document.createElement('audio');
+      const url=URL.createObjectURL(file);
+      const finish=()=>{
+        clearTimeout(timer);
+        audio.onloadedmetadata=audio.onerror=null;
+        URL.revokeObjectURL(url);
+        resolve(audio.duration);
+      };
+      const timer=setTimeout(finish,5000);
+      audio.preload='metadata';
+      audio.onloadedmetadata=audio.onerror=finish;
+      audio.src=url;
+    });
+  }
+  // Let fast local operations paint their completion. Exclude display time from measurements.
+  const showCompletion=()=>new Promise(resolve=>setTimeout(resolve,550));
+  // One imaginary group per preview tab. Never persist names, paths or files.
+  const folderKey='nebo.admin.preview.folder.v1';
+  let attached=false;
+  const previewService={
+    mentor,
+    async getFolderStatus(){
+      try{attached=attached||sessionStorage.getItem(folderKey)==='ready'}catch{}
+      return {connected:attached};
+    },
+    async uploadFolder(){
+      await showCompletion();
+      attached=true;
+      try{sessionStorage.setItem(folderKey,'ready')}catch{}
+    },
+    example,accept:'.mp3,.m4a,.wav,.ogg,.flac,.aac,.opus,.txt,.md,audio/*',
+    async upload(file,{progress,signal}){
+      if(file===example)return sample({progress,signal});
+      const text=/\.(txt|md)$/i.test(file.name);
+      if(!text&&!file.type.startsWith('audio/')&&!/\.(mp3|m4a|wav|ogg|flac|aac|opus)$/i.test(file.name))rejectFile('type');
+      if(!file.size)rejectFile('empty');
+      if(text&&file.size>2*1024*1024)rejectFile('size');
+      const start=performance.now(),decoder=new TextDecoder('utf-8',{fatal:true});
+      let source='',loaded=0;
+      const reader=file.stream().getReader();
+      const cancel=()=>reader.cancel();
+      signal.addEventListener('abort',cancel,{once:true});
+      try{
+        while(true){
+          const {value,done}=await reader.read();
+          signal.throwIfAborted();
+          if(done)break;
+          loaded+=value.byteLength;
+          if(text)source+=decoder.decode(value,{stream:true});
+          progress({stage:'read',loaded,total:file.size});
+        }
+        if(text)source+=decoder.decode();
+      }catch(error){
+        if(text&&error instanceof TypeError)rejectFile('encoding');
+        throw error;
+      }finally{
+        signal.removeEventListener('abort',cancel);
+        reader.releaseLock();
+      }
+      const readSeconds=(performance.now()-start)/1000;
+      if(text&&!source.trim())rejectFile('empty');
+      await showCompletion();
+      signal.throwIfAborted();
+      progress({stage:'processing',loaded:0,total:1});
+      const processingStart=performance.now();
+      const data=text?analyzeTranscript(source):{duration:await audioDuration(file)};
+      if(text&&!data.mentorLines)rejectFile('speaker');
+      const workSeconds=(performance.now()-processingStart)/1000;
+      progress({stage:'processing',loaded:1,total:1});
+      await showCompletion();
+      return {status:text?'local':'audio',...data,seconds:readSeconds+workSeconds,steps:[
+        {stage:'read',seconds:readSeconds},{stage:text?'parse':'processing',seconds:workSeconds}]};
+    },
+    async saveTabs(keys){
+      localStorage.setItem(demoKey,JSON.stringify(keys));
+    }
+  };
+  return {service:previewService, tabs:initial(defaultTabs)};
+}
+/* End administration UI */
+setupAdmin();
